@@ -141,7 +141,7 @@
     table { @apply w-full border-collapse mb-6 text-sm; }
     th { @apply text-left border-b-2 border-borde px-2 py-2; }
     td { @apply border-b border-borde px-2 py-2 align-top; }
-    td button { @apply mb-1 mr-1 text-sm; }
+    td button { @apply mb-1 mr-1 inline-flex min-h-9 items-center text-sm whitespace-nowrap; }
 
     [role='alert'] { @apply text-error; }
     [role='status'] { @apply text-exito font-semibold mb-4; }
@@ -155,8 +155,27 @@
     .tabla-apilada thead { @apply sr-only; }
     .tabla-apilada tr { @apply block rounded border border-borde mb-3 px-3 py-2; }
     .tabla-apilada td { @apply flex gap-3 border-0 px-0 py-1; }
+    /* #156: las tablas que no se apilan se desplazan dentro de su lugar (no ensanchan la página en el celular) */
+    table:not(.tabla-apilada) { @apply relative block max-w-full overflow-x-auto; }
     .tabla-apilada td[data-etiqueta]::before { content: attr(data-etiqueta); @apply w-28 shrink-0 font-semibold; }
 }
+
+/*
+ * #156: acciones de las tablas del campus en una sola fila y todas del mismo alto.
+ * Va fuera de las capas para ganarle a las clases sueltas de cada vista (flex-wrap, inline-block…).
+ * La columna se ajusta a los botones (width: 1%) y el resto de las columnas se acomoda.
+ * Los enlaces que están junto a botones («Ver en el mapa», «Materias») se ven como un botón más.
+ */
+@media (width >= 48rem) {
+    td:has(> button, > div > button) { white-space: nowrap; width: 1%; }
+    td:has(button) > div.flex-wrap { flex-wrap: nowrap; }
+    td:has(button) > a:not([class*="boton-"]), td:has(button) > div > a:not([class*="boton-"]) {
+        @apply mb-1 mr-1 inline-flex min-h-9 items-center whitespace-nowrap rounded border border-primario px-3 py-1.5 text-sm font-semibold text-primario no-underline hover:bg-primario-claro;
+    }
+}
+
+/* #156: las franjas de borde a borde (100vw) no generan desplazamiento lateral; clip no rompe position: sticky */
+html, body { overflow-x: clip; }
 
 /* HU03 (#49): mapa de sedes (Leaflet) */
 /* #mapa-sedes gana a los estilos de leaflet.css, que se cargan después */
