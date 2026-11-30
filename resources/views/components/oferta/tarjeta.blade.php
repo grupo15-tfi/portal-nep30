@@ -1,5 +1,6 @@
 {{--
     Tarjeta de un curso de la oferta pública (HU02). $curso es una fila de v_oferta_publica.
+    #156: arriba, la ilustración del rubro (OfertaTexto::imagen).
     #155: tarjeta de la base (#154), cupos como chip de color y la preinscripción como botón principal.
     Uso: <x-oferta.tarjeta :curso="$curso" />
 --}}
@@ -8,9 +9,15 @@
 @php
     use App\Support\OfertaTexto;
     $preinscripcion = OfertaTexto::urlPreinscripcion($curso);
+    $imagen = OfertaTexto::imagen($curso);
 @endphp
 
-<article data-curso="{{ $curso->curso_id }}" class="tarjeta flex flex-col gap-3 p-5 md:p-6">
+<article data-curso="{{ $curso->curso_id }}" class="tarjeta flex flex-col overflow-hidden">
+    {{-- #156: ilustración del rubro (decorativa: el nombre del plan ya está en el título) --}}
+    @if ($imagen)
+        <img src="{{ $imagen }}" alt="" width="640" height="360" loading="lazy" decoding="async" class="aspect-video w-full object-cover">
+    @endif
+    <div class="flex flex-1 flex-col gap-3 p-5 md:p-6">
     <p class="m-0">
         <span class="chip chip-primario">{{ OfertaTexto::tipo($curso) }}</span>
     </p>
@@ -33,4 +40,5 @@
         @endif
         <a href="{{ route('oferta.curso', $curso->curso_id) }}" class="boton boton-secundario w-full">Ver detalle<span class="sr-only">: {{ $curso->plan }}</span></a>
     </p>
+    </div>
 </article>

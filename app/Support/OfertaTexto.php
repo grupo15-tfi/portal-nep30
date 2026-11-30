@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 
 /**
  * Textos de la oferta pública (HU02) a partir de una fila de v_oferta_publica.
@@ -47,5 +48,35 @@ class OfertaTexto
     public static function urlPreinscripcion(object $curso): ?string
     {
         return Route::has('preinscripcion.crear') ? route('preinscripcion.crear', $curso->curso_id) : null;
+    }
+    /**
+     * #156: ilustración del rubro del plan (public/img/rubros), o null si no hay una para ese plan.
+     * Son dibujos genéricos, sin personas: no hace falta consentimiento (Ley 25.326).
+     */
+    public static function imagen(object $curso): ?string
+    {
+        $nombre = Str::lower(Str::ascii($curso->plan));
+
+        $rubros = [
+            'peluquer'       => 'peluqueria',
+            'belleza'        => 'belleza',
+            'confeccion'     => 'confeccion',
+            'modist'         => 'confeccion',
+            'microemprend'   => 'microemprendimientos',
+            'electric'       => 'electricista',
+            'informatica'    => 'informatica',
+            'evento'         => 'eventos',
+            'servicios'      => 'servicios',
+            'tejido'         => 'tejido',
+            'primaria'       => 'primaria',
+        ];
+
+        foreach ($rubros as $clave => $archivo) {
+            if (str_contains($nombre, $clave)) {
+                return asset("img/rubros/{$archivo}.svg");
+            }
+        }
+
+        return ($curso->tipo ?? null) === 'terminalidad' ? asset('img/rubros/primaria.svg') : null;
     }
 }
