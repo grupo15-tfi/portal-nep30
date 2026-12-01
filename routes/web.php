@@ -1,4 +1,5 @@
 <?php
+use App\Http\Controllers\EstadisticasPdfController;
 use App\Http\Controllers\Campus\HistorialPdfController;
 use App\Http\Controllers\Campus\ArchivosDeTareasController;
 use App\Http\Controllers\OfertaController;
@@ -83,6 +84,8 @@ Route::middleware(['auth', 'role:administrador'])->prefix('admin')->name('admin.
     Route::get('/alumnos/{inscripcion}/historial', [HistorialPdfController::class, 'admin'])->name('alumnos.historial');
     // HU16 (#123): registro de auditoría
     Route::view('/auditoria', 'admin.auditoria')->name('auditoria');
+    // #162: estadísticas de alumnos por plan en PDF (en pantalla están en el Inicio)
+    Route::get('/estadisticas/pdf', EstadisticasPdfController::class)->name('estadisticas.pdf');
 });
 
 Route::middleware(['auth', 'role:profesor'])->prefix('profesor')->name('profesor.')->group(function () {
@@ -127,6 +130,8 @@ Route::middleware(['auth', 'role:auditor'])->prefix('auditor')->name('auditor.')
     Route::view('/sedes', 'auditor.sedes')->name('sedes');
     // HU18 (#123, desde #129): el registro de auditoría, la misma pantalla de la HU16
     Route::view('/auditoria', 'auditor.auditoria')->name('auditoria');
+    // #162: estadísticas de alumnos por plan en PDF (en pantalla están en el Inicio)
+    Route::get('/estadisticas/pdf', EstadisticasPdfController::class)->name('estadisticas.pdf');
     // Historias del rol Auditor: sus rutas van acá
 });
 

@@ -100,6 +100,21 @@
                             </div>
                         @endforeach
                     </div>
+
+                    {{-- #162: género, opcional. Se usa solo para estadísticas de la escuela (ver Política de privacidad). --}}
+                    <fieldset class="mt-4 mb-0 max-w-none border-0 p-0" aria-describedby="ayuda-genero error-genero">
+                        <legend class="mb-1 font-semibold">Género (opcional)</legend>
+                        <p id="ayuda-genero" class="mt-0 mb-2 text-sm text-texto-suave">Lo usamos solo para estadísticas de la escuela, sin tu nombre.</p>
+                        <div class="mb-0 flex flex-row flex-wrap gap-x-5 gap-y-1">
+                            @foreach (\App\Support\Genero::OPCIONES as $valor => $texto)
+                                <label class="inline-flex w-auto min-h-11 flex-row items-center gap-2 font-normal">
+                                    <input type="radio" name="genero" value="{{ $valor }}" wire:model="genero" class="size-5 accent-primario">
+                                    {{ $texto }}
+                                </label>
+                            @endforeach
+                        </div>
+                        @error('genero') <p id="error-genero" class="m-0 text-sm font-semibold text-error">⚠ {{ $message }}</p> @enderror
+                    </fieldset>
                 </fieldset>
 
                 <fieldset class="mb-6 max-w-none border-0 p-0">
