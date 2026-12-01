@@ -18,7 +18,7 @@ use Spatie\Permission\Traits\HasRoles;
  * Se ingresa con correo y contraseña (HU05). La baja es lógica (deleted_at):
  * el historial académico no se pierde.
  */
-#[Fillable(['dni', 'apellido', 'nombre', 'email', 'password', 'sede_id', 'fecha_nacimiento', 'direccion', 'activo'])]
+#[Fillable(['dni', 'apellido', 'nombre', 'email', 'password', 'sede_id', 'fecha_nacimiento', 'genero', 'direccion', 'activo'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {

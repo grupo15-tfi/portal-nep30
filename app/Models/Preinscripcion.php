@@ -20,7 +20,7 @@ class Preinscripcion extends Model
 
     // Solo los datos que carga el aspirante. Estado, revisión y avisos los maneja el sistema.
     protected $fillable = [
-        'curso_id', 'dni', 'apellido', 'nombre', 'fecha_nacimiento', 'email', 'telefono',
+        'curso_id', 'dni', 'apellido', 'nombre', 'fecha_nacimiento', 'genero', 'email', 'telefono',
         'domicilio', 'nivel_educativo', 'ultimo_ciclo_aprobado', 'acepta_privacidad',
     ];
 
