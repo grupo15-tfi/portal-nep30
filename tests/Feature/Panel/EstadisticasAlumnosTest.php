@@ -41,7 +41,7 @@ class EstadisticasAlumnosTest extends TestCase
         return EstadisticasAlumnos::periodoPorDefecto();
     }
 
-    private function peluqueria(?int $sede = null): array
+    private function peluqueria(?int $sede = null): ?array
     {
         return collect(EstadisticasAlumnos::porPlan($this->periodo(), $sede))->firstWhere('plan', 'Peluquería');
     }
