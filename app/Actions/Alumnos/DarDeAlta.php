@@ -88,6 +88,10 @@ class DarDeAlta
             if (! $existente->activo) {
                 $existente->update(['activo' => true]);
             }
+            // #162: si todavía no tenía el dato, se toma el de esta preinscripción
+            if ($existente->genero === null && $p->genero !== null) {
+                $existente->update(['genero' => $p->genero]);
+            }
 
             return [$existente, false];
         }
@@ -104,6 +108,7 @@ class DarDeAlta
             'nombre'           => $p->nombre,
             'email'            => $p->email,
             'fecha_nacimiento' => $p->fecha_nacimiento,
+            'genero'           => $p->genero,              // #162
             'password'         => Str::password(32),   // nadie la conoce: crea la suya con el enlace
             'activo'           => true,
         ]);

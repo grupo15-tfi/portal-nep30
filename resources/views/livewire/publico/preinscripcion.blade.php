@@ -53,7 +53,7 @@
                 <h2 id="titulo-curso" class="mt-0 mb-1 text-xl font-semibold text-texto font-sans">{{ $cursoObj->plan }}</h2>
                 <p class="m-0 text-texto-suave">{{ $cursoObj->sede }}</p>
                 <p class="m-0 text-texto-suave">{{ $cursada }}</p>
-                <p class="mt-2 mb-3"><a href="{{ route('oferta') }}" class="font-semibold text-primario underline">Cambiar curso</a></p>
+                <p class="mt-3 mb-4"><a href="{{ route('oferta') }}" class="boton boton-volver">Cambiar curso</a></p>
 
                 @if ($sinCupo)
                     <div class="mb-3 rounded border-l-4 border-amber-700 bg-amber-100 p-3">
@@ -100,6 +100,21 @@
                             </div>
                         @endforeach
                     </div>
+
+                    {{-- #162: género, opcional. Se usa solo para estadísticas de la escuela (ver Política de privacidad). --}}
+                    <fieldset class="mt-4 mb-0 max-w-none border-0 p-0" aria-describedby="ayuda-genero error-genero">
+                        <legend class="mb-1 font-semibold">Género (opcional)</legend>
+                        <p id="ayuda-genero" class="mt-0 mb-2 text-sm text-texto-suave">Lo usamos solo para estadísticas de la escuela, sin tu nombre.</p>
+                        <div class="mb-0 flex flex-row flex-wrap gap-x-5 gap-y-1">
+                            @foreach (\App\Support\Genero::OPCIONES as $valor => $texto)
+                                <label class="inline-flex w-auto min-h-11 flex-row items-center gap-2 font-normal">
+                                    <input type="radio" name="genero" value="{{ $valor }}" wire:model="genero" class="size-5 accent-primario">
+                                    {{ $texto }}
+                                </label>
+                            @endforeach
+                        </div>
+                        @error('genero') <p id="error-genero" class="m-0 text-sm font-semibold text-error">⚠ {{ $message }}</p> @enderror
+                    </fieldset>
                 </fieldset>
 
                 <fieldset class="mb-6 max-w-none border-0 p-0">

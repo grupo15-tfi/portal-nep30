@@ -51,6 +51,8 @@ class OfertaController extends Controller
             'sedeId'   => $sedeId,
             'total'    => $cursos->count(),
             'proximos' => Evento::publicos()->where('fecha_inicio', '>=', now()->startOfDay())->limit(3)->get(),
+            // #156: calendario del mes arriba a la izquierda (?mes=AAAA-MM para moverse de mes)
+            ...$this->mesDelCalendario($request),
         ]);
     }
 
@@ -93,5 +95,21 @@ class OfertaController extends Controller
             'anterior' => $inicio->copy()->subMonth()->format('Y-m'),
             'siguiente' => $inicio->copy()->addMonth()->format('Y-m'),
         ]);
+    }
+    /** #156: mes que se muestra en el calendario chico de la oferta y sus eventos públicos */
+    private function mesDelCalendario(Request $request): array
+    {
+        $mes = $request->query('mes');
+        $inicio = (is_string($mes) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $mes))
+            ? Carbon::createFromFormat('Y-m-d', $mes.'-01')->startOfDay()
+            : now()->startOfMonth();
+        $fin = $inicio->copy()->endOfMonth();
+
+        return [
+            'mesInicio'    => $inicio->locale('es'),
+            'eventosMes'   => Evento::publicos()->entre($inicio, $fin)->get(),
+            'mesAnterior'  => $inicio->copy()->subMonth()->format('Y-m'),
+            'mesSiguiente' => $inicio->copy()->addMonth()->format('Y-m'),
+        ];
     }
 }

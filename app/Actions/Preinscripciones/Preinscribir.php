@@ -4,6 +4,7 @@ namespace App\Actions\Preinscripciones;
 
 use App\Events\PreinscripcionRecibida;
 use App\Models\Preinscripcion;
+use App\Support\Genero;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * HU04 (#51): guarda la preinscripción de un aspirante (RF06, RF09).
  * Contrato (#46): ejecutar(array $datos): Preinscripcion
- *   $datos: curso_id, dni, apellido, nombre, fecha_nacimiento, email, telefono,
+ *   $datos: curso_id, dni, apellido, nombre, fecha_nacimiento, genero? (#162), email, telefono,
  *           domicilio?, nivel_educativo?, ultimo_ciclo_aprobado?, acepta_privacidad
  *   Errores: ValidationException con esas mismas claves (el front las muestra con @error).
  *   Devuelve la preinscripción con su estado: pendiente o en_espera (lo decide la base).
@@ -39,6 +40,8 @@ class Preinscribir
             'apellido'              => ['required', 'string', 'max:100'],
             'nombre'                => ['required', 'string', 'max:100'],
             'fecha_nacimiento'      => ['required', 'date', 'after_or_equal:1900-01-01', 'before:today'],
+            // #162: opcional, con «Prefiero no decirlo»
+            'genero'                => ['nullable', Rule::in(array_keys(Genero::OPCIONES))],
             'email'                 => ['required', 'email', 'max:150'],
             'telefono'              => ['required', 'regex:/^[0-9 +()-]{6,30}$/'],
             'domicilio'             => ['nullable', 'string', 'max:200'],
@@ -60,6 +63,7 @@ class Preinscribir
             'email.email'               => 'El correo no es válido.',
             'telefono.required'         => 'Escribí un teléfono de contacto.',
             'telefono.regex'            => 'El teléfono solo puede tener números, espacios y los signos + ( ) -.',
+            'genero.in'                 => 'Elegí una opción de la lista.',
             'nivel_educativo.in'        => 'Elegí un nivel educativo de la lista.',
             'ultimo_ciclo_aprobado.*'   => 'El último ciclo aprobado tiene que ser un número del 1 al 6.',
             'acepta_privacidad.accepted' => 'Tenés que aceptar la política de privacidad para enviar la preinscripción.',

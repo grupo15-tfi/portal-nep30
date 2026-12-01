@@ -25,6 +25,8 @@ class Preinscripcion extends Component
     public string $nombre = '';
     public string $dni = '';
     public string $fecha_nacimiento = '';
+    /** #162: opcional */
+    public string $genero = '';
     public string $telefono = '';
     public string $email = '';
     public string $domicilio = '';
@@ -81,6 +83,7 @@ class Preinscripcion extends Component
             'apellido'              => trim($this->apellido),
             'nombre'                => trim($this->nombre),
             'fecha_nacimiento'      => $this->fecha_nacimiento,
+            'genero'                => $this->genero ?: null,
             'email'                 => trim($this->email),
             'telefono'              => trim($this->telefono),
             'domicilio'             => trim($this->domicilio) ?: null,
@@ -97,7 +100,7 @@ class Preinscripcion extends Component
             'email_oculto' => self::ocultarCorreo($solicitud->email),
         ];
 
-        $this->reset(['apellido', 'nombre', 'dni', 'fecha_nacimiento', 'telefono', 'email', 'domicilio',
+        $this->reset(['apellido', 'nombre', 'dni', 'fecha_nacimiento', 'genero', 'telefono', 'email', 'domicilio',
             'nivel_educativo', 'ultimo_ciclo_aprobado', 'acepta_privacidad']);
     }
 
