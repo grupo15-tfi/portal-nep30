@@ -75,21 +75,29 @@ class TareasConsultaTest extends TestCase
     // ── TareasDelAlumno ────────────────────────────────────
 
     public function test_el_alumno_ve_solo_las_tareas_de_su_curso_ordenadas_por_fecha(): void
-    {
-        $this->tarea('Antes', limite: '+1 day');
-        $this->tarea('Vencida', limite: '-1 day');
-        $this->tarea('De Informática', materia: 'Módulo 1: Ofimática');
+{
+    $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-01 12:00:00'));
 
-        $filas = TareasDelAlumno::de($this->usuario('alumno@nep30.test'));
+    $this->tarea('Antes', limite: '+1 day');
+    $this->tarea('Vencida', limite: '-1 day');
+    $this->tarea('De Informática', materia: 'Módulo 1: Ofimática');
 
-        $this->assertSame(['Vencida', 'Antes', 'Trabajo práctico 1: tipos de corte'], $filas->pluck('titulo')->all());
-        $this->assertTrue($filas[0]['vencida']);
-        $this->assertFalse($filas[1]['vencida']);
-        $this->assertSame('Módulo 1: Corte y peinado', $filas[1]['materia']);
-        $this->assertStringContainsString(' · ', $filas[1]['curso']);
-        $this->assertNull($filas[1]['entrega']);
-        $this->assertFalse($filas[1]['tiene_archivo']);
-    }
+    $filas = TareasDelAlumno::de($this->usuario('alumno@nep30.test'));
+
+    $this->assertSame(
+        ['Vencida', 'Trabajo práctico 1: tipos de corte', 'Antes'],
+        $filas->pluck('titulo')->all()
+    );
+
+    $antes = $filas->firstWhere('titulo', 'Antes');
+
+    $this->assertTrue($filas->firstWhere('titulo', 'Vencida')['vencida']);
+    $this->assertFalse($antes['vencida']);
+    $this->assertSame('Módulo 1: Corte y peinado', $antes['materia']);
+    $this->assertStringContainsString(' · ', $antes['curso']);
+    $this->assertNull($antes['entrega']);
+    $this->assertFalse($antes['tiene_archivo']);
+}
 
     public function test_la_fila_trae_la_entrega_y_la_devolucion_del_alumno(): void
     {
@@ -143,18 +151,27 @@ class TareasConsultaTest extends TestCase
     // ── TareasDelProfesor ──────────────────────────────────
 
     public function test_el_profesor_ve_sus_tareas_con_entregadas_y_alumnos(): void
-    {
-        $tarea = $this->tarea('TP nuevo', limite: '+2 days');
-        $this->tarea('De Informática', materia: 'Módulo 1: Ofimática', limite: '+3 days');
-        $this->entregar($tarea, 'alumno@nep30.test');
+{
+    $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-01 12:00:00'));
 
-        $filas = TareasDelProfesor::de($this->usuario('profesor@nep30.test'));
+    $tarea = $this->tarea('TP nuevo', limite: '+2 days');
+    $this->tarea('De Informática', materia: 'Módulo 1: Ofimática', limite: '+3 days');
+    $this->entregar($tarea, 'alumno@nep30.test');
 
-        $this->assertSame(['TP nuevo', 'De Informática', 'Trabajo práctico 1: tipos de corte'], $filas->pluck('titulo')->all());
-        $this->assertSame([1, 2], [$filas[0]['entregadas'], $filas[0]['alumnos']]);
-        $this->assertSame([0, 0], [$filas[1]['entregadas'], $filas[1]['alumnos']]);
-        $this->assertSame($tarea->curso_profesor_id, $filas[0]['curso_profesor_id']);
-    }
+    $filas = TareasDelProfesor::de($this->usuario('profesor@nep30.test'));
+
+    $this->assertSame(
+        ['Trabajo práctico 1: tipos de corte', 'TP nuevo', 'De Informática'],
+        $filas->pluck('titulo')->all()
+    );
+
+    $tpNuevo = $filas->firstWhere('titulo', 'TP nuevo');
+    $deInformatica = $filas->firstWhere('titulo', 'De Informática');
+
+    $this->assertSame([1, 2], [$tpNuevo['entregadas'], $tpNuevo['alumnos']]);
+    $this->assertSame([0, 0], [$deInformatica['entregadas'], $deInformatica['alumnos']]);
+    $this->assertSame($tarea->curso_profesor_id, $tpNuevo['curso_profesor_id']);
+}
 
     public function test_otro_profesor_no_ve_tareas_ajenas(): void
     {
