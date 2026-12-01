@@ -9,12 +9,14 @@ use Illuminate\Support\Facades\Schema;
 /**
  * #162 (pedido del PO, revisión del Sprint 4): género del alumno para las estadísticas por plan.
  * Lo carga el aspirante al preinscribirse y es opcional, con «Prefiero no decirlo» (Ley 25.326):
- *   mujer | varon | x (Ley 26.743: DNI no binario) | no_informa · NULL = sin dato (alumnos ya cargados).
+ *   varon | mujer | no_informa («Prefiero no decirlo») · NULL = sin dato (alumnos ya cargados).
+ * No se suma a la auditoría de users/preinscripciones: se carga una sola vez, con el alta, y es un dato
+ * personal que conviene no replicar (Ley 25.326, minimización).
  * Al dar de alta, pasa de la preinscripción al usuario alumno (DarDeAlta).
  */
 return new class extends Migration
 {
-    private const VALORES = "genero IS NULL OR genero IN ('mujer','varon','x','no_informa')";
+    private const VALORES = "genero IS NULL OR genero IN ('varon','mujer','no_informa')";
 
     public function up(): void
     {

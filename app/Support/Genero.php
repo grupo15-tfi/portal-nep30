@@ -10,19 +10,17 @@ class Genero
 {
     /** Valor guardado => texto del formulario */
     public const OPCIONES = [
-        'mujer'      => 'Mujer',
         'varon'      => 'Varón',
-        'x'          => 'X (no binario)',
+        'mujer'      => 'Mujer',
         'no_informa' => 'Prefiero no decirlo',
     ];
 
-    /** Grupo de las estadísticas: mujeres | varones | x | sin_dato */
+    /** Grupo de las estadísticas: varones | mujeres | sin_dato */
     public static function grupo(?string $genero): string
     {
         return match ($genero) {
             'mujer' => 'mujeres',
             'varon' => 'varones',
-            'x'     => 'x',
             default => 'sin_dato',
         };
     }

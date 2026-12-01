@@ -2,26 +2,41 @@
 
 namespace App\Http\Controllers;
 
-use App\Queries\EstadisticasDeAlumnos;
+use App\Queries\EstadisticasAlumnos;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * #162: las estadísticas de alumnos por plan en PDF (A4 apaisado), para el Administrador y el Auditor.
- *   admin.estadisticas.pdf   → GET /admin/estadisticas/pdf?periodo=ID
- *   auditor.estadisticas.pdf → GET /auditor/estadisticas/pdf?periodo=ID
- * Los datos salen de EstadisticasDeAlumnos::de(), los mismos que muestra el Inicio. No lleva datos personales.
+ * #162: las estadísticas de alumnos por carrera en PDF (A4 apaisado), con el mismo mecanismo que el historial (#126).
+ *   auditor.estadisticas.pdf → GET /auditor/estadisticas/pdf?periodo=ID&sede=ID
+ *   admin.estadisticas.pdf   → GET /admin/estadisticas/pdf?periodo=ID&sede=ID
+ * Los filtros son los mismos que eligió en la pantalla (sin período, el activo; sin sede, todas).
+ * Solo cantidades y promedios: sin nombres, DNI ni datos individuales.
  */
 class EstadisticasPdfController extends Controller
 {
     public function __invoke(Request $request): Response
     {
-        $datos = EstadisticasDeAlumnos::de($request->integer('periodo') ?: null);
-        $periodo = $datos['periodo'] ? str_replace([' · ', ' ', '.'], ['-', '-', ''], $datos['periodo']['nombre']) : 'sin-periodo';
+        $periodos = EstadisticasAlumnos::periodos();
+        $periodo = $request->integer('periodo') ?: null;
+        $periodo = $periodo && isset($periodos[$periodo]) ? $periodo : EstadisticasAlumnos::periodoPorDefecto();
 
-        return Pdf::loadView('pdf.estadisticas', ['d' => $datos, 'emitido' => now()])
+        $sedes = $periodo ? EstadisticasAlumnos::sedes($periodo) : [];
+        $sede = $request->integer('sede') ?: null;
+        $sede = $sede && isset($sedes[$sede]) ? $sede : null;
+
+        $filtros = $periodo ? 'Período '.$periodos[$periodo].' · '.($sede ? $sedes[$sede] : 'Todas las sedes') : 'Sin períodos cargados';
+
+        return Pdf::loadView('pdf.estadisticas', [
+            'planes'   => $periodo ? EstadisticasAlumnos::porPlan($periodo, $sede) : [],
+            'total'    => $periodo ? EstadisticasAlumnos::total($periodo, $sede) : null,
+            'abandono' => EstadisticasAlumnos::clasesDeAbandono(),
+            'filtros'  => $filtros,
+            'emitido'  => now(),
+        ])
             ->setPaper('a4', 'landscape')
-            ->download('estadisticas-alumnos-'.$periodo.'.pdf');
+            ->download('estadisticas-alumnos-'.Str::slug($periodo ? $periodos[$periodo] : 'sin-periodo').($sede ? '-'.Str::slug($sedes[$sede]) : '').'.pdf');
     }
 }

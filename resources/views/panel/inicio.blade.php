@@ -38,7 +38,7 @@
     {{-- #162: estadísticas de alumnos por plan, solo para el Administrador y el Auditor --}}
     @php $rutaPdf = auth()->user()->hasRole('administrador') ? 'admin.estadisticas.pdf' : (auth()->user()->hasRole('auditor') ? 'auditor.estadisticas.pdf' : null); @endphp
     @if ($rutaPdf && \Illuminate\Support\Facades\Route::has($rutaPdf))
-        <x-panel.estadisticas :datos="\App\Queries\EstadisticasDeAlumnos::de(request()->integer('periodo') ?: null)" :ruta-pdf="$rutaPdf" />
+        <livewire:auditor.estadisticas-alumnos :ruta-pdf="$rutaPdf" />
     @endif
 
     @if (count($inicio['proximas']) > 0)

@@ -14,7 +14,7 @@ return [
         'password' => env('ADMIN_PASSWORD'),
     ],
 
-    // #162: un alumno con inscripción activa figura en «abandono» cuando acumula esta cantidad de
-    // clases dictadas seguidas de su curso con «ausente» (las justificadas no cuentan y cortan la racha).
+    // #162: un alumno con inscripción activa figura en «abandono» cuando sus últimas N clases dictadas
+    // del curso son «ausente» seguidas (justificadas y llegadas tarde no cuentan y cortan la racha).
     'abandono_clases' => (int) env('NEP30_ABANDONO_CLASES', 5),
 ];
