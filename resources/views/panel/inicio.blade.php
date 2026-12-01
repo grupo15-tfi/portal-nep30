@@ -35,6 +35,12 @@
         <p class="text-texto-suave">Elegí una opción del menú para empezar.</p>
     @endif
 
+    {{-- #162: estadísticas de alumnos por plan, solo para el Administrador y el Auditor --}}
+    @php $rutaPdf = auth()->user()->hasRole('administrador') ? 'admin.estadisticas.pdf' : (auth()->user()->hasRole('auditor') ? 'auditor.estadisticas.pdf' : null); @endphp
+    @if ($rutaPdf && \Illuminate\Support\Facades\Route::has($rutaPdf))
+        <x-panel.estadisticas :datos="\App\Queries\EstadisticasDeAlumnos::de(request()->integer('periodo') ?: null)" :ruta-pdf="$rutaPdf" />
+    @endif
+
     @if (count($inicio['proximas']) > 0)
         <section aria-labelledby="titulo-proximas" class="mt-10">
             <h2 id="titulo-proximas" class="mt-0 mb-4 font-titulos text-xl font-bold text-navy-900">Próximas entregas</h2>
