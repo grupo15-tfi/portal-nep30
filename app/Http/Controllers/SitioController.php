@@ -25,6 +25,13 @@ class SitioController extends Controller
             // Planes de terminalidad primaria, para la franja de abajo
             'terminalidad' => $oferta->where('tipo', 'terminalidad')->pluck('plan')->unique()->values(),
             'anio'         => $oferta->first()?->anio ?? now()->year,
+            // #156: números reales para las tarjetas de «Qué ofrecemos» (salen de la misma oferta vigente)
+            'resumen'      => [
+                'oficios'      => $oferta->whereIn('tipo', ['formacion_profesional', 'capacitacion_laboral'])->unique('plan')->count(),
+                'terminalidad' => $oferta->where('tipo', 'terminalidad')->unique('plan')->count(),
+                'sedes'        => $oferta->unique('sede_id')->count(),
+                'cursos'       => $oferta->count(),
+            ],
         ]);
     }
 

@@ -67,10 +67,11 @@ class EstiloSitioPublicoTest extends TestCase
 
     public function test_el_inicio_usa_titulos_y_tarjetas_de_la_base(): void
     {
+        // #156: el título va en blanco sobre la franja azul y «Qué ofrecemos» son tarjetas que son enlaces
         $this->get(route('inicio'))->assertOk()
-            ->assertSee('class="titulo-pagina"', false)
+            ->assertSee('class="titulo-pagina text-white"', false)
             ->assertSee('<p class="etiqueta">Oferta educativa', false)
-            ->assertSee('class="tarjeta flex flex-col gap-2 p-5 md:p-6"', false);
+            ->assertSee('class="tarjeta tarjeta-enlace group', false);
     }
 
     public function test_el_login_tiene_el_sello_y_volver_como_boton(): void

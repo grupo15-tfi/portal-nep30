@@ -5,6 +5,7 @@
 @php
     use App\Support\OfertaTexto;
     $preinscripcion = OfertaTexto::urlPreinscripcion($curso);
+    $imagen = OfertaTexto::imagen($curso);
 @endphp
 
 @section('contenido')
@@ -14,6 +15,9 @@
         <article class="min-w-0">
             <p><span class="chip chip-primario">{{ OfertaTexto::tipo($curso) }}</span></p>
             <h1 class="titulo-pagina mt-3">{{ $curso->plan }}</h1>
+            @if ($imagen)
+                <img src="{{ $imagen }}" alt="" width="640" height="360" decoding="async" class="mb-8 aspect-video w-full max-w-2xl rounded-2xl object-cover">
+            @endif
 
             @if ($descripcion)
                 <p class="subtitulo mb-8">{{ $descripcion }}</p>
