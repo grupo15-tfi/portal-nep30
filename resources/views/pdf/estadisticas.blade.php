@@ -25,7 +25,9 @@
         table.datos { width: 100%; border-collapse: collapse; margin-bottom: 10pt; }
         .datos th { background: #16225E; color: #fff; font-size: 8pt; padding: 4pt; text-align: right; }
         .datos th.izq, .datos td.izq { text-align: left; }
-        .datos td { border-bottom: 1px solid #d1d5db; padding: 4pt; text-align: right; }
+        .datos td { border-bottom: 1px solid #d1d5db; padding: 2.5pt 4pt; text-align: right; }
+        table.datos { page-break-inside: avoid; }
+        h2 { font-size: 12pt; margin: 0 0 6pt 0; color: #16225E; }
         .datos tr.total td { font-weight: bold; background: #F5F8FD; border-top: 1.5px solid #16225E; }
         .barras { width: 100%; border-collapse: collapse; margin-bottom: 8pt; }
         .barras td { padding: 2pt 4pt; vertical-align: middle; }
@@ -85,6 +87,9 @@
             </tbody>
         </table>
 
+        {{-- El gráfico va en una hoja aparte, así la tabla con su total queda entera en la primera --}}
+        <div style="page-break-before: always"></div>
+        <h2>Distribución por plan</h2>
         @foreach (['Estado académico (barra gruesa)' => $estados, 'Género (barra fina)' => $generos] as $grupo => $items)
             <div class="leyenda nota" style="margin-bottom: 2pt">
                 <strong>{{ $grupo }}:</strong>
