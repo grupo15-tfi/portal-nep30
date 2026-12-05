@@ -4,6 +4,8 @@
 
 {{-- Leaflet se carga solo en esta página (#49) --}}
 @push('vite')
+    {{-- Lighthouse: abre antes la conexión con el servidor de mosaicos del mapa --}}
+    <link rel="preconnect" href="https://tile.openstreetmap.org">
     @vite('resources/js/mapa-sedes.js')
 @endpush
 

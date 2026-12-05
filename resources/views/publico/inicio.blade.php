@@ -15,6 +15,8 @@
 
 @if ($conMapa)
     @push('vite')
+        {{-- Lighthouse: abre antes la conexión con el servidor de mosaicos del mapa --}}
+        <link rel="preconnect" href="https://tile.openstreetmap.org">
         @vite('resources/js/mapa-inicio.js')
     @endpush
 @endif
