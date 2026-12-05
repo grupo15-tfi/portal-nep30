@@ -36,10 +36,7 @@
 
         <div class="flex flex-col gap-4 min-w-0 lg:col-start-1 lg:row-start-1">
             {{-- Buscar la sede más cercana: primero la ubicación del celular, si no, el domicilio --}}
-
-           <section id="buscar-sede" tabindex="-1" aria-labelledby="titulo-buscar" class="tarjeta p-5 md:p-6">
-            <section aria-labelledby="titulo-buscar" class="tarjeta p-5 md:p-6">
-
+            <section id="buscar-sede" tabindex="-1" aria-labelledby="titulo-buscar" class="tarjeta p-5 md:p-6">
                 <h2 id="titulo-buscar" class="text-xl font-semibold mt-0 mb-1">¿Qué sede te queda más cerca?</h2>
                 <p class="text-texto-suave text-sm mb-4">Usamos tu ubicación o tu dirección solo para calcular la distancia. No la guardamos.</p>
 
