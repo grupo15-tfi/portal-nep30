@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ingresar · Campus N.E.P. y F.P. N.º 30</title>
     <x-favicon />
+    <meta name="description" content="Ingresá al Campus Virtual del N.E.P. y F.P. N.º 30: notas, asistencia, tareas e historial académico.">
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])

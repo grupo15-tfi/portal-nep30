@@ -6,6 +6,8 @@
     <p class="etiqueta">Actualidad</p>
     <h1 class="titulo-pagina mb-8">Noticias</h1>
 
+    {{-- Lighthouse: los títulos de las tarjetas son h3, así que el listado necesita un h2 (orden de encabezados) --}}
+    <h2 class="sr-only">Listado de noticias</h2>
     <x-noticias.listado :noticias="$noticias" />
 
     {{-- Paginación en español (10 por página) --}}

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Nueva contraseña · Campus N.E.P. y F.P. N.º 30</title>
     <x-favicon />
+    <meta name="description" content="Elegí una contraseña nueva para entrar al Campus Virtual del N.E.P. y F.P. N.º 30.">
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])
