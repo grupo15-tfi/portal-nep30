@@ -6,11 +6,19 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class DatosDePruebaSeeder extends Seeder
 {
     public function run(): void
     {
+        if (! app()->environment(['local', 'demo', 'testing'])) {
+            throw new RuntimeException(
+                'DatosDePruebaSeeder solo se puede ejecutar en local, demo o testing.'
+            );
+        }
+
+        // Si ya existe la sede, no recrear sedes, cursos ni usuarios.
         if (DB::table('sedes')->where('nombre', 'Sede Central (prueba)')->exists()) {
             $this->command?->info(
                 'Los datos de prueba ya estaban cargados. No se hicieron cambios.'
@@ -23,7 +31,6 @@ class DatosDePruebaSeeder extends Seeder
         $ts = ['created_at' => $ahora, 'updated_at' => $ahora];
         $admin = User::role('administrador')->firstOrFail();
 
-        // Sedes de prueba.
         $central = DB::table('sedes')->insertGetId([
             'nombre' => 'Sede Central (prueba)',
             'tipo' => 'central',
@@ -107,14 +114,15 @@ class DatosDePruebaSeeder extends Seeder
             2
         );
 
-        // Cupos amplios para los datos ficticios de la demostración.
+        // En local/demo hay datos ficticios adicionales; testing conserva los cupos
+        // que esperan OfertaTest: Informática 20 y Alfabetización 25.
         $cursoInfo = $crearCurso(
             $informatica,
             $central,
             'mañana',
             '08:00',
             '12:00',
-            50
+            app()->environment(['local', 'demo']) ? 50 : 20
         );
 
         $cursoAlfabetizacion = $crearCurso(
@@ -123,7 +131,7 @@ class DatosDePruebaSeeder extends Seeder
             'noche',
             '19:00',
             '22:00',
-            50
+            app()->environment(['local', 'demo']) ? 50 : 25
         );
 
         $crearUsuario = function (
@@ -154,8 +162,7 @@ class DatosDePruebaSeeder extends Seeder
             return $usuario;
         };
 
-        // AdministradorSeeder ya crea el administrador inicial.
-        // Este seeder agrega 1 auditor, 8 profesores y 90 alumnos.
+        // AdministradorSeeder ya crea al administrador.
         $profesor = $crearUsuario(
             '20000001',
             'Profesora',
@@ -188,51 +195,56 @@ class DatosDePruebaSeeder extends Seeder
             $central
         );
 
-        // Asignaciones del profesor principal.
+        // Estas tres asignaciones son parte de los datos base que esperan los tests.
         $cpCorte = $this->crearAsignacion($cursoPelu, $corte, $profesor->id);
         $this->crearAsignacion($cursoPelu, $color, $profesor->id);
         $this->crearAsignacion($cursoInfo, $ofimatica, $profesor->id);
-        $this->crearAsignacion($cursoInfo, $gestion, $profesor->id);
-        $cpAlfabetizacion = $this->crearAsignacion(
-            $cursoAlfabetizacion,
-            $lengua,
-            $profesor->id
-        );
-        $this->crearAsignacion(
-            $cursoAlfabetizacion,
-            $matematica,
-            $profesor->id
-        );
 
+        // Colección anidada: cursoId => materiaId => IDs de clases.
         $clasesDemo = [];
 
-        // Los tests mantienen la población pequeña. La población grande solo se crea
-        // en local/demo, nunca en testing.
         if (app()->environment(['local', 'demo'])) {
-            $profesores = [$profesor];
+            // Las asignaciones adicionales y la población ampliada son solo para
+            // la PC/VPS de demostración. En testing el profesor conserva 3 materias.
+            $this->crearAsignacion($cursoInfo, $gestion, $profesor->id);
 
-            for ($i = 2; $i <= 8; $i++) {
-                $numero = str_pad((string) $i, 2, '0', STR_PAD_LEFT);
-
-                $nuevoProfesor = $crearUsuario(
-                    (string) (20000000 + $i),
-                    "Profesor Demo {$i}",
-                    "profesor{$numero}@nep30.test",
-                    'profesor',
-                    $central
-                );
-
-                $profesores[] = $nuevoProfesor;
-                $this->crearAsignacion($cursoPelu, $corte, $nuevoProfesor->id);
-            }
-
-            // 5 clases dictadas por curso para alimentar asistencia y la detección de abandono.
-            $clasesDemo[$cursoInfo] = $this->crearClasesDemo(
-                $this->obtenerAsignacion($cursoInfo, $ofimatica, $profesor->id)
+            $cpLengua = $this->crearAsignacion(
+                $cursoAlfabetizacion,
+                $lengua,
+                $profesor->id
             );
 
-            $clasesDemo[$cursoAlfabetizacion] = $this->crearClasesDemo(
-                $cpAlfabetizacion
+            $cpMatematica = $this->crearAsignacion(
+                $cursoAlfabetizacion,
+                $matematica,
+                $profesor->id
+            );
+
+            $this->crearProfesoresDemo(
+                $crearUsuario,
+                $central,
+                $cursoPelu,
+                $corte
+            );
+
+            $clasesDemo[$cursoInfo][$ofimatica] = $this->crearClasesDemo(
+                $this->obtenerAsignacion($cursoInfo, $ofimatica, $profesor->id),
+                '08:00'
+            );
+
+            $clasesDemo[$cursoInfo][$gestion] = $this->crearClasesDemo(
+                $this->obtenerAsignacion($cursoInfo, $gestion, $profesor->id),
+                '10:00'
+            );
+
+            $clasesDemo[$cursoAlfabetizacion][$lengua] = $this->crearClasesDemo(
+                $cpLengua,
+                '19:00'
+            );
+
+            $clasesDemo[$cursoAlfabetizacion][$matematica] = $this->crearClasesDemo(
+                $cpMatematica,
+                '21:00'
             );
 
             $this->crearAlumnosDemo(
@@ -247,7 +259,6 @@ class DatosDePruebaSeeder extends Seeder
             );
         }
 
-        // Preinscripción -> aprobación -> alta para los dos alumnos de ejemplo.
         $preinscribir = fn (User|array $persona, int $cursoId) =>
             DB::table('preinscripciones')->insertGetId([
                 'curso_id' => $cursoId,
@@ -269,6 +280,7 @@ class DatosDePruebaSeeder extends Seeder
                 ...$ts,
             ]);
 
+        // Preinscripción aprobada y alta para los dos alumnos base.
         foreach ([$alumna, $alumno2] as $alumno) {
             $preinscripcion = $preinscribir($alumno, $cursoPelu);
 
@@ -297,7 +309,7 @@ class DatosDePruebaSeeder extends Seeder
             }
         }
 
-        // Peluquería queda completa: el trigger pone estas solicitudes en espera.
+        // Peluquería queda completa y el trigger pone estas solicitudes en espera.
         $preinscribir([
             'dni' => '30000003',
             'nombre' => 'Aspirante Uno',
@@ -310,14 +322,13 @@ class DatosDePruebaSeeder extends Seeder
             'email' => 'aspirante2@nep30.test',
         ], $cursoPelu);
 
-        // Una preinscripción pendiente para mostrar en el panel.
+        // Una solicitud pendiente para revisar desde el panel.
         $preinscribir([
             'dni' => '30000005',
             'nombre' => 'Aspirante Tres',
             'email' => 'aspirante3@nep30.test',
         ], $cursoInfo);
 
-        // Una preinscripción rechazada con revisión y motivo.
         if (app()->environment(['local', 'demo'])) {
             $rechazada = $preinscribir([
                 'dni' => '30000006',
@@ -335,7 +346,7 @@ class DatosDePruebaSeeder extends Seeder
                 ]);
         }
 
-        // Campus: clase con asistencia, nota, tarea, aviso, evento y noticia.
+        // Datos de campus base.
         $inscAlumna = DB::table('inscripciones')
             ->where('alumno_id', $alumna->id)
             ->value('id');
@@ -421,6 +432,27 @@ class DatosDePruebaSeeder extends Seeder
         ]);
     }
 
+    private function crearProfesoresDemo(
+        callable $crearUsuario,
+        int $central,
+        int $cursoPelu,
+        int $corte
+    ): void {
+        for ($i = 2; $i <= 8; $i++) {
+            $numero = str_pad((string) $i, 2, '0', STR_PAD_LEFT);
+
+            $profesor = $crearUsuario(
+                (string) (20000000 + $i),
+                "Profesor Demo {$i}",
+                "profesor{$numero}@nep30.test",
+                'profesor',
+                $central
+            );
+
+            $this->crearAsignacion($cursoPelu, $corte, $profesor->id);
+        }
+    }
+
     private function crearAlumnosDemo(
         callable $crearUsuario,
         int $central,
@@ -434,15 +466,13 @@ class DatosDePruebaSeeder extends Seeder
         for ($i = 3; $i <= 90; $i++) {
             $numero = str_pad((string) $i, 2, '0', STR_PAD_LEFT);
 
-            // 30 mujeres, 30 varones y 30 agrupados como «Sin dato».
-            // Los dos alumnos base tienen género NULL.
+            // 30 mujeres, 30 varones y 30 agrupados como «Sin dato»,
+            // contando los dos alumnos base, cuyo género queda NULL.
             $genero = match (true) {
                 $i <= 32 => 'mujer',
                 $i <= 62 => 'varon',
                 default => 'no_informa',
             };
-
-            $activo = $i % 10 !== 0;
 
             $alumno = $crearUsuario(
                 (string) (30000100 + $i),
@@ -452,11 +482,9 @@ class DatosDePruebaSeeder extends Seeder
                 $central,
                 '2000-05-10',
                 $genero,
-                $activo
+                $i % 10 !== 0
             );
 
-            // Distribución entre los 88 alumnos adicionales:
-            // 38 cursando, 22 aprobados, 10 desaprobados, 8 abandonos y 10 bajas.
             $tipo = match (true) {
                 $i <= 40 => 'cursando',
                 $i <= 62 => 'aprobado',
@@ -467,9 +495,11 @@ class DatosDePruebaSeeder extends Seeder
 
             $esInfo = $i % 2 === 0;
             $cursoId = $esInfo ? $cursoInfo : $cursoAlfabetizacion;
-            $materias = $esInfo ? $materiasInfo : $materiasAlfabetizacion;
+            $materias = $esInfo
+                ? $materiasInfo
+                : $materiasAlfabetizacion;
 
-            $inscripcionDatos = [
+            $inscripcionId = DB::table('inscripciones')->insertGetId([
                 'alumno_id' => $alumno->id,
                 'curso_id' => $cursoId,
                 'fecha_inscripcion' => '2026-03-02',
@@ -480,14 +510,15 @@ class DatosDePruebaSeeder extends Seeder
                     : null,
                 'created_at' => now(),
                 'updated_at' => now(),
-            ];
-
-            $inscripcionId = DB::table('inscripciones')->insertGetId($inscripcionDatos);
+            ]);
 
             foreach ($materias as $indice => $materiaId) {
-                $estadoMateria = match ($tipo) {
-                    'aprobado' => 'acreditada',
-                    'desaprobado' => $indice === 0 ? 'libre' : 'cursando',
+                $esMateriaDesaprobada =
+                    $tipo === 'desaprobado' && $indice === 0;
+
+                $estadoMateria = match (true) {
+                    $tipo === 'aprobado' => 'acreditada',
+                    $esMateriaDesaprobada => 'libre',
                     default => 'cursando',
                 };
 
@@ -495,9 +526,9 @@ class DatosDePruebaSeeder extends Seeder
                     'inscripcion_id' => $inscripcionId,
                     'materia_id' => $materiaId,
                     'estado' => $estadoMateria,
-                    'nota_final' => match ($tipo) {
-                        'aprobado' => 8,
-                        'desaprobado' => $indice === 0 ? 4 : null,
+                    'nota_final' => match (true) {
+                        $tipo === 'aprobado' => 8,
+                        $esMateriaDesaprobada => 4,
                         default => null,
                     },
                     'fecha_acreditacion' => $tipo === 'aprobado'
@@ -506,67 +537,68 @@ class DatosDePruebaSeeder extends Seeder
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-            }
 
-            $clases = $clasesDemo[$cursoId] ?? [];
+                $clases = $clasesDemo[$cursoId][$materiaId] ?? [];
 
-            foreach ($clases as $indiceClase => $claseId) {
-                $estadoAsistencia = match ($tipo) {
-                    'abandono' => 'ausente',
-                    'aprobado' => 'presente',
-                    default => match (($i + $indiceClase) % 5) {
-                        0 => 'ausente',
-                        1 => 'justificado',
-                        2 => 'tarde',
-                        default => 'presente',
-                    },
-                };
+                foreach ($clases as $indiceClase => $claseId) {
+                    $estadoAsistencia = match ($tipo) {
+                        'abandono' => 'ausente',
+                        'aprobado' => 'presente',
+                        default => match (($i + $indiceClase) % 5) {
+                            0 => 'ausente',
+                            1 => 'justificado',
+                            2 => 'tarde',
+                            default => 'presente',
+                        },
+                    };
 
-                DB::table('asistencias')->insert([
-                    'clase_id' => $claseId,
-                    'inscripcion_id' => $inscripcionId,
-                    'estado' => $estadoAsistencia,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
+                    DB::table('asistencias')->insert([
+                        'clase_id' => $claseId,
+                        'inscripcion_id' => $inscripcionId,
+                        'estado' => $estadoAsistencia,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
 
-            // Agrega una evaluación para mostrar notas en el campus.
-            if ($tipo === 'aprobado' || $tipo === 'desaprobado') {
-                $inscripcionMateriaId = DB::table('inscripcion_materias')
-                    ->where('inscripcion_id', $inscripcionId)
-                    ->where('materia_id', $materias[0])
-                    ->value('id');
+                if ($tipo === 'aprobado' || $esMateriaDesaprobada) {
+                    $inscripcionMateriaId = DB::table('inscripcion_materias')
+                        ->where('inscripcion_id', $inscripcionId)
+                        ->where('materia_id', $materiaId)
+                        ->value('id');
 
-                DB::table('evaluaciones')->insert([
-                    'inscripcion_materia_id' => $inscripcionMateriaId,
-                    'tipo' => 'parcial',
-                    'nota' => $tipo === 'aprobado' ? 8 : 4,
-                    'fecha' => '2026-04-20',
-                    'cargada_por' => $adminId,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                    DB::table('evaluaciones')->insert([
+                        'inscripcion_materia_id' => $inscripcionMateriaId,
+                        'tipo' => 'parcial',
+                        'nota' => $tipo === 'aprobado' ? 8 : 4,
+                        'fecha' => '2026-04-20',
+                        'cargada_por' => $adminId,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
             }
         }
     }
 
     /**
-     * Crea 5 clases en días consecutivos. Las clases se reutilizan para registrar
-     * asistencia de los alumnos del curso.
+     * Crea cinco clases de una materia.
      *
      * @return array<int, int>
      */
-    private function crearClasesDemo(int $cursoProfesorId): array
-    {
+    private function crearClasesDemo(
+        int $cursoProfesorId,
+        string $horaInicio
+    ): array {
         $clases = [];
+        $horaFin = sprintf('%02d:00', ((int) substr($horaInicio, 0, 2)) + 4);
 
         for ($dia = 1; $dia <= 5; $dia++) {
             $clases[] = DB::table('clases')->insertGetId([
                 'curso_profesor_id' => $cursoProfesorId,
                 'fecha' => sprintf('2026-06-%02d', $dia),
-                'hora_inicio' => '08:00',
-                'hora_fin' => '12:00',
+                'hora_inicio' => $horaInicio,
+                'hora_fin' => $horaFin,
                 'tema' => "Clase de demostración {$dia}",
                 'estado' => 'dictada',
                 'created_at' => now(),
