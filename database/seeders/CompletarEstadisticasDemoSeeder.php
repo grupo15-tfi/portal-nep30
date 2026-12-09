@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
 class CompletarEstadisticasDemoSeeder extends Seeder
@@ -37,9 +38,19 @@ class CompletarEstadisticasDemoSeeder extends Seeder
             throw new RuntimeException('No se encontró profesor@nep30.test.');
         }
 
+        // Solo se toca la sede de prueba y su anexo: nunca las sedes reales.
+        $sedesDemo = DB::table('sedes')
+            ->where('nombre', 'like', '%(prueba)')
+            ->pluck('id');
+
+        if ($sedesDemo->isEmpty()) {
+            throw new RuntimeException('No se encontraron las sedes de prueba.');
+        }
+
         $cursos = DB::table('cursos as c')
             ->join('planes_estudio as p', 'p.id', '=', 'c.plan_id')
             ->where('c.periodo_id', $periodoId)
+            ->whereIn('c.sede_id', $sedesDemo)
             ->get([
                 'c.id as curso_id',
                 'p.nombre as plan',
@@ -110,8 +121,12 @@ class CompletarEstadisticasDemoSeeder extends Seeder
             }
         }
 
+        // Crea los alumnos ficticios que falten (la base puede tener solo la carga vieja).
+        $this->crearAlumnosFaltantes($periodoId, $sedesDemo->all());
+
         // Distribuye el género entre los 90 alumnos ficticios existentes.
         $alumnos = User::role('alumno')
+            ->where('email', 'like', 'alumno%@nep30.test')
             ->orderBy('id')
             ->get(['id']);
 
@@ -138,6 +153,8 @@ class CompletarEstadisticasDemoSeeder extends Seeder
         $inscripciones = DB::table('inscripciones as i')
             ->join('cursos as c', 'c.id', '=', 'i.curso_id')
             ->where('c.periodo_id', $periodoId)
+            ->whereIn('c.sede_id', $sedesDemo)
+            ->whereIn('i.alumno_id', User::where('email', 'like', 'alumno%@nep30.test')->pluck('id'))
             ->orderBy('i.id')
             ->get([
                 'i.id',
@@ -228,7 +245,131 @@ class CompletarEstadisticasDemoSeeder extends Seeder
         }
 
         $this->command?->info(
-            'Datos estadísticos demo completados sin crear usuarios ni inscripciones nuevos.'
+            'Datos estadísticos demo completados.'
         );
+    }
+
+    /**
+     * Crea los alumnos demo 3 al 90 que todavía no existan, con su inscripción
+     * y sus materias. Se puede repetir: lo que ya existe no se duplica.
+     */
+    private function crearAlumnosFaltantes(int $periodoId, array $sedesDemo): void
+    {
+        $sedeId = DB::table('sedes')
+            ->where('nombre', 'Sede Central (prueba)')
+            ->value('id');
+
+        if (! $sedeId) {
+            throw new RuntimeException('No se encontró la Sede Central (prueba).');
+        }
+
+        $curso = fn (string $plan) => DB::table('cursos as c')
+            ->join('planes_estudio as p', 'p.id', '=', 'c.plan_id')
+            ->where('c.periodo_id', $periodoId)
+            ->whereIn('c.sede_id', $sedesDemo)
+            ->where('p.nombre', $plan)
+            ->orderBy('c.id')
+            ->first(['c.id', 'c.plan_id']);
+
+        $cursoInfo = $curso('Operador de Informática para la Administración y Gestión');
+        $cursoAlfa = $curso('Primaria para adultos: Alfabetización');
+
+        if (! $cursoInfo || ! $cursoAlfa) {
+            throw new RuntimeException(
+                'Faltan los cursos demo de Informática o Alfabetización.'
+            );
+        }
+
+        $materias = fn (int $planId, array $nombres) => DB::table('materias')
+            ->where('plan_id', $planId)
+            ->whereIn('nombre', $nombres)
+            ->orderBy('id')
+            ->pluck('id')
+            ->all();
+
+        $materiasInfo = $materias($cursoInfo->plan_id, [
+            'Módulo 1: Ofimática',
+            'Módulo 2: Gestión administrativa',
+        ]);
+        $materiasAlfa = $materias($cursoAlfa->plan_id, ['Lengua', 'Matemática']);
+
+        if (count($materiasInfo) !== 2 || count($materiasAlfa) !== 2) {
+            throw new RuntimeException('Faltan las materias demo.');
+        }
+
+        // La carga vieja deja cupos de 20 y 25; para 90 alumnos hacen falta 50 por curso.
+        // Solo se tocan los dos cursos demo y nunca se baja un cupo.
+        DB::table('cursos')
+            ->whereIn('id', [$cursoInfo->id, $cursoAlfa->id])
+            ->where('cupo', '<', 50)
+            ->update(['cupo' => 50, 'updated_at' => now()]);
+
+        $creados = 0;
+
+        for ($i = 3; $i <= 90; $i++) {
+            $numero = str_pad((string) $i, 2, '0', STR_PAD_LEFT);
+            $email = "alumno{$numero}@nep30.test";
+
+            $alumno = User::where('email', $email)->first();
+
+            if (! $alumno) {
+                $alumno = User::create([
+                    'dni' => (string) (30000100 + $i),
+                    'apellido' => 'Prueba',
+                    'nombre' => ($i % 2 === 0 ? 'Alumna' : 'Alumno')." Demo {$i}",
+                    'email' => $email,
+                    'password' => Hash::make('password'),
+                    'sede_id' => $sedeId,
+                    'fecha_nacimiento' => '2000-05-10',
+                    'genero' => null, // lo asigna más abajo este mismo seeder
+                    'activo' => $i % 10 !== 0,
+                ]);
+
+                $alumno->forceFill(['email_verified_at' => now()])->save();
+                $alumno->assignRole('alumno');
+                $creados++;
+            }
+
+            $esInfo = $i % 2 === 0;
+            $cursoId = $esInfo ? $cursoInfo->id : $cursoAlfa->id;
+            $materiasCurso = $esInfo ? $materiasInfo : $materiasAlfa;
+            $esBaja = $i > 80;
+
+            $inscripcionId = DB::table('inscripciones')
+                ->where('alumno_id', $alumno->id)
+                ->where('curso_id', $cursoId)
+                ->value('id');
+
+            if (! $inscripcionId) {
+                $inscripcionId = DB::table('inscripciones')->insertGetId([
+                    'alumno_id' => $alumno->id,
+                    'curso_id' => $cursoId,
+                    'fecha_inscripcion' => '2026-03-02',
+                    'estado' => $esBaja ? 'baja' : 'activa',
+                    'fecha_baja' => $esBaja ? '2026-05-01' : null,
+                    'motivo_baja' => $esBaja
+                        ? 'Baja de prueba para demostración'
+                        : null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            foreach ($materiasCurso as $materiaId) {
+                DB::table('inscripcion_materias')->updateOrInsert(
+                    [
+                        'inscripcion_id' => $inscripcionId,
+                        'materia_id' => $materiaId,
+                    ],
+                    [
+                        'estado' => 'cursando',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]
+                );
+            }
+        }
+
+        $this->command?->info("Alumnos demo creados: {$creados}.");
     }
 }
