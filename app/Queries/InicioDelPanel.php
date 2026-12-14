@@ -2,10 +2,12 @@
 
 namespace App\Queries;
 
+use App\Http\Controllers\Profesor\MisMateriasController;
 use App\Models\CursoProfesor;
 use App\Models\Entrega;
 use App\Models\Tarea;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +19,9 @@ use Illuminate\Support\Facades\Route;
  * para(User $usuario): array → tarjetas (titulo, valor, detalle, ruta, tono) y proximas (solo alumno:
  * hasta 3 tareas sin entregar y sin vencer, la más cercana primero: titulo, materia, fecha_entrega).
  * tono: 'primario' | 'exito' | 'aviso' (el aviso es para lo que pide atención: pendientes, por debajo del mínimo).
+ *
+ * #181: clases (solo profesor) → accesos directos por materia a «Tomar asistencia de hoy» y «Cargar notas»,
+ * primero las materias que se dictan hoy según los días del curso (materia, curso, sede, turno, horario, hoy, notas, asistencia).
  */
 class InicioDelPanel
 {
@@ -35,6 +40,7 @@ class InicioDelPanel
         return [
             'tarjetas' => collect($tarjetas)->filter(fn ($t) => Route::has($t['ruta']))->values()->all(),
             'proximas' => $proximas,
+            'clases'   => $rol === 'profesor' ? self::clasesDelProfesor($usuario) : [],
         ];
     }
 
@@ -71,6 +77,64 @@ class InicioDelPanel
             self::tarjeta('Entregas sin devolver', $sinDevolver, $sinDevolver === 1 ? 'Espera tu devolución' : 'Esperan tu devolución', 'profesor.tareas', $sinDevolver > 0 ? 'aviso' : 'exito'),
             self::tarjeta('Tareas abiertas', $abiertas, 'Con fecha de entrega por delante', 'profesor.tareas'),
         ];
+    }
+
+    /**
+     * #181: una fila por materia asignada (solo las del profesor), con los enlaces a asistencia y notas.
+     * La asistencia se abre con ?hoy=1 para que la clase de hoy quede lista en un solo clic.
+     */
+    private static function clasesDelProfesor(User $profesor): array
+    {
+        if (! Route::has('profesor.asistencia') || ! Route::has('profesor.notas')) {
+            return [];
+        }
+
+        return $profesor->asignaciones()
+            ->with(['curso.planEstudio', 'curso.sede', 'materia'])
+            ->get()
+            ->map(fn (CursoProfesor $a) => [
+                'materia'    => $a->materia->nombre,
+                'curso'      => $a->curso->planEstudio->nombre,
+                'sede'       => $a->curso->sede->nombre,
+                'turno'      => ucfirst((string) $a->curso->turno),
+                'horario'    => MisMateriasController::horario($a->curso),
+                'hoy'        => self::seDictaEl($a->curso->dias) === true,
+                'notas'      => route('profesor.notas', $a),
+                'asistencia' => route('profesor.asistencia', ['cursoProfesor' => $a, 'hoy' => 1]),
+            ])
+            ->sortBy(fn ($c) => [$c['hoy'] ? 0 : 1, $c['curso'], $c['materia']])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * #181: ¿el curso tiene clase en esa fecha (hoy si no se indica)? Entiende «Lunes a viernes»,
+     * «Lunes, miércoles y viernes» y «Martes y jueves». Devuelve null si los días no están cargados
+     * o no se pueden leer (en ese caso la materia se muestra igual, sin la marca de «hoy»).
+     */
+    public static function seDictaEl(?string $dias, ?Carbon $fecha = null): ?bool
+    {
+        $nombres = ['lunes' => 1, 'martes' => 2, 'miercoles' => 3, 'jueves' => 4, 'viernes' => 5, 'sabado' => 6, 'domingo' => 7];
+        $texto = strtr(mb_strtolower(trim((string) $dias)), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u']);
+        if ($texto === '') {
+            return null;
+        }
+
+        $hoy = ($fecha ?? now())->dayOfWeekIso;
+
+        // Rango: «lunes a viernes»
+        if (preg_match('/^(\w+)\s+a\s+(\w+)$/u', $texto, $m) && isset($nombres[$m[1]], $nombres[$m[2]])) {
+            return $hoy >= $nombres[$m[1]] && $hoy <= $nombres[$m[2]];
+        }
+
+        // Lista: «lunes, miércoles y viernes»
+        $partes = preg_split('/\s*(?:,|\by\b|\be\b)\s*/u', $texto, -1, PREG_SPLIT_NO_EMPTY);
+        $dias = array_map(fn ($p) => $nombres[$p] ?? null, $partes);
+        if (in_array(null, $dias, true)) {
+            return null;
+        }
+
+        return in_array($hoy, $dias, true);
     }
 
     /** @return array{0: array, 1: array} */
