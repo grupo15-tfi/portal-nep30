@@ -46,6 +46,11 @@ class Asistencia extends Component
         abort_unless($cursoProfesor->profesor_id === auth()->id(), 403);
 
         $this->cursoProfesor = $cursoProfesor->load(['materia', 'curso.planEstudio', 'curso.sede']);
+
+        // #181: desde el Inicio («Tomar asistencia de hoy») llega con ?hoy=1 y abre la clase de hoy directamente
+        if (request()->boolean('hoy')) {
+            $this->hoy();
+        }
     }
 
     /** «Tomar asistencia de hoy»: si la clase de hoy ya existe, la abre para corregir */

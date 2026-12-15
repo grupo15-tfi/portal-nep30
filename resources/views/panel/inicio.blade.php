@@ -35,6 +35,33 @@
         <p class="text-texto-suave">Elegí una opción del menú para empezar.</p>
     @endif
 
+    {{-- #181: accesos directos del Profesor a asistencia y notas, una fila por materia (las de hoy primero) --}}
+    @if (count($inicio['clases']) > 0)
+        <section aria-labelledby="titulo-clases" class="mt-10">
+            <h2 id="titulo-clases" class="mt-0 mb-1 font-titulos text-xl font-bold text-navy-900">Tus clases</h2>
+            <p class="mt-0 mb-4 text-texto-suave">Tomá la asistencia de hoy o cargá notas sin pasar por «Mis materias».</p>
+            <ul class="m-0 flex list-none flex-col gap-3 p-0">
+                @foreach ($inicio['clases'] as $clase)
+                    <li class="tarjeta flex flex-wrap items-center justify-between gap-3 px-5 py-4" data-clase>
+                        <span>
+                            <span class="block font-semibold">
+                                {{ $clase['materia'] }}
+                                @if ($clase['hoy'])
+                                    <span class="chip chip-exito ml-1 align-middle">Hoy hay clase</span>
+                                @endif
+                            </span>
+                            <span class="text-sm text-texto-suave">{{ $clase['curso'] }} · {{ $clase['sede'] }} · {{ $clase['turno'] }} · {{ $clase['horario'] }}</span>
+                        </span>
+                        <span class="flex flex-wrap gap-2">
+                            <a href="{{ $clase['asistencia'] }}" class="boton boton-principal px-4 text-sm">Tomar asistencia de hoy<span class="sr-only"> de {{ $clase['materia'] }}, {{ $clase['curso'] }}</span></a>
+                            <a href="{{ $clase['notas'] }}" class="boton boton-secundario px-4 text-sm">Cargar notas<span class="sr-only"> de {{ $clase['materia'] }}, {{ $clase['curso'] }}</span></a>
+                        </span>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
     {{-- #162: estadísticas de alumnos por plan, solo para el Administrador y el Auditor --}}
     @php $rutaPdf = auth()->user()->hasRole('administrador') ? 'admin.estadisticas.pdf' : (auth()->user()->hasRole('auditor') ? 'auditor.estadisticas.pdf' : null); @endphp
     @if ($rutaPdf && \Illuminate\Support\Facades\Route::has($rutaPdf))
