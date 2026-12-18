@@ -58,13 +58,66 @@ jobs:
       - name: Tests
         run: php artisan test
 
-  deploy:
-    needs: tests                    # si un test falla, no se publica
+  # Mismas pruebas contra MariaDB 10.11, que es el motor del servidor de la escuela.
+  tests-mariadb:
+    runs-on: ubuntu-24.04
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: portal_nep30_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=5
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: portal_nep30_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, pdo_mysql, bcmath, intl, gd, zip
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Dependencias
+        run: |
+          composer install --no-interaction --prefer-dist
+          npm ci
+
+      - name: Preparar Laravel
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Compilar estilos y scripts
+        run: npm run build
+
+      - name: Tests (MariaDB)
+        run: php artisan test
+
+  # 1) Staging: la VM de demostración. Se publica sola si pasan los tests.
+  deploy-staging:
+    needs: tests
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    concurrency: produccion         # nunca dos deploys a la vez
+    environment: staging
+    concurrency: staging
     steps:
-      - name: Deploy por SSH
+      - name: Deploy por SSH (staging)
         env:
           SSH_KEY: ${{ secrets.SSH_KEY }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -74,3 +127,48 @@ jobs:
           echo "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" "bash /var/www/portal-nep30/scripts/deploy.sh"
+
+  # 2) Producción: el VPS de la escuela. Espera la aprobación del environment "produccion".
+  deploy-produccion:
+    needs: [deploy-staging, tests-mariadb]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: produccion
+    concurrency: produccion
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, pdo_mysql, bcmath, intl, gd, zip
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      # Se compila acá, no en el servidor (tiene 2 GB y no necesita node)
+      - name: Construir para producción
+        run: |
+          composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+          npm ci
+          npm run build
+
+      - name: Enviar al servidor y activar
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          SSH="ssh -i $HOME/.ssh/deploy_key -p $SSH_PORT"
+          rsync -rlt --delete --chmod=D775,F664 \
+            --exclude='/.git/' --exclude='/.github/' --exclude='/node_modules/' --exclude='/tests/' \
+            --exclude='/.env' --exclude='/storage/' --exclude='/public/storage' \
+            -e "$SSH" ./ "$SSH_USER@$SSH_HOST:/home/nepyfp30.com/portal/"
+          $SSH "$SSH_USER@$SSH_HOST" "bash /home/nepyfp30.com/portal/scripts/deploy-produccion.sh"
