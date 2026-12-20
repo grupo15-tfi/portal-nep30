@@ -27,7 +27,7 @@
                 <tr wire:key="curso-{{ $curso->id }}">
                     <td>{{ $curso->planEstudio->nombre }}</td>
                     <td>{{ $curso->sede->nombre }}</td>
-                    <td>{{ $curso->periodoLectivo->anio }}{{ $curso->periodoLectivo->cuatrimestre ? ' · ' . $curso->periodoLectivo->cuatrimestre . '.º cuat.' : '' }}</td>
+                    <td>{{ $curso->periodoLectivo->anio }}{{ $curso->periodoLectivo->cuatrimestre ? ' · ' . $curso->periodoLectivo->cuatrimestre . '.º cuat.' : '' }}@if ($curso->periodoLectivo->estado === 'cerrado') <span class="chip chip-aviso" title="El período está cerrado: este curso no se muestra en el sitio ni recibe preinscripciones">(cerrado)</span>@endif</td>
                     <td>
                         {{ ucfirst($curso->turno) }}
                         · {{ substr($curso->hora_inicio, 0, 5) }} a {{ substr($curso->hora_fin, 0, 5) }}

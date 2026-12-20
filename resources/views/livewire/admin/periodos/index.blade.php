@@ -4,7 +4,8 @@
         <button type="button" wire:click="nuevo" class="bg-primario text-white hover:bg-primario/90">+ Nuevo período</button>
     </div>
 
-    <p>Cada curso pertenece a un período. Para ofrecer cursos de un año nuevo, primero creá su período. Un período cerrado ya no aparece al crear cursos.</p>
+    <p>Cada curso pertenece a un período. Para ofrecer cursos de un año nuevo, primero creá su período.</p>
+    <p><strong>Ojo al cerrar un período:</strong> todos sus cursos dejan de mostrarse en la oferta del sitio y no reciben más preinscripciones, aunque en Cursos sigan figurando como activos. Además, el período ya no se puede elegir para cursos nuevos. Si lo reabrís, vuelven a aparecer.</p>
 
     @if (session('ok')) <p role="status">{{ session('ok') }}</p> @endif
 
@@ -32,7 +33,9 @@
                     <td>
                         <button type="button" wire:click="editar({{ $periodo->id }})">Editar</button>
                         <button type="button" wire:click="cambiarEstado({{ $periodo->id }})"
-                                wire:confirm="¿Seguro que querés {{ $periodo->estado === 'activo' ? 'cerrar' : 'reabrir' }} el período {{ $periodo->anio }}?">
+                                wire:confirm="{{ $periodo->estado === 'activo'
+                                    ? '¿Seguro que querés cerrar el período ' . $periodo->anio . '? Sus ' . $periodo->cursos_count . ' cursos dejan de mostrarse en la oferta del sitio y no reciben más preinscripciones.'
+                                    : '¿Seguro que querés reabrir el período ' . $periodo->anio . '? Sus cursos activos vuelven a la oferta del sitio.' }}">
                             {{ $periodo->estado === 'activo' ? 'Cerrar' : 'Reabrir' }}
                         </button>
                     </td>
