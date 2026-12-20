@@ -53,7 +53,10 @@
         'auditor' => [
             ['Inicio', 'auditor.inicio'],
             ['Resumen por sede', 'auditor.sedes'],          // HU18
-            ['Auditoría', 'auditor.auditoria'],             // HU18
+            ['—', 'Auditoría'],                             // #180: sección con sus subsecciones
+            ['Registro de cambios', 'auditor.auditoria'],   // HU18
+            ['Cursos', 'auditor.cursos'],                   // #178
+            ['Asistencia y notas', 'auditor.asistencia'],   // #179
         ],
     ];
 
