@@ -37,12 +37,10 @@
                                     <ul class="m-0 flex list-none flex-col gap-1 p-0">
                                         @foreach ($evaluaciones[$im->id] as $ev)
                                             <li wire:key="ev-{{ $ev->id }}">
-                                                <button type="button" wire:click="editar({{ $ev->id }})" class="text-sm"
-                                                        title="Corregir">
+                                                <span class="text-sm">
                                                     {{ Notas::TIPOS[$ev->tipo] ?? $ev->tipo }}: <strong>{{ Notas::formatoNota($ev->nota) }}</strong>
                                                     <span class="font-normal text-texto-suave">· {{ $ev->fecha->format('d/m/Y') }}</span>
-                                                    <span class="sr-only">(corregir)</span>
-                                                </button>
+                                                </span>
                                             </li>
                                         @endforeach
                                     </ul>
@@ -74,12 +72,12 @@
                 </tbody>
             </table>
         </div>
-        <p class="text-sm text-texto-suave">Para corregir una nota, tocala.</p>
+        <p class="text-sm text-texto-suave">Una nota cargada no se cambia desde acá: si hay un error, avisale a la administración el mismo día, que es quien la corrige.</p>
     @endif
 
-    {{-- Cargar y corregir en la ventana emergente compartida (#73) --}}
+    {{-- Cargar en la ventana emergente compartida (#73). #177: el profesor no corrige --}}
     @if ($ventanaAbierta && $elegida)
-        <x-ventana id="titulo-nota" :titulo="$evaluacionId ? 'Corregir nota' : 'Cargar nota'" cerrar="cerrar">
+        <x-ventana id="titulo-nota" :titulo="'Cargar nota'" cerrar="cerrar">
             <p class="font-semibold">{{ $elegida->inscripcion->alumno->nombreCompleto() }}</p>
 
             <form wire:submit="guardar">
@@ -110,7 +108,7 @@
                 </div>
 
                 <div class="flex flex-wrap gap-2 max-w-none">
-                    <button type="submit" wire:loading.attr="disabled" wire:target="guardar">{{ $evaluacionId ? 'Guardar corrección' : 'Guardar nota' }}</button>
+                    <button type="submit" wire:loading.attr="disabled" wire:target="guardar">Guardar nota</button>
                     <button type="button" wire:click="cerrar">Cancelar</button>
                 </div>
             </form>

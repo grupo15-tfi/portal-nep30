@@ -30,6 +30,7 @@
             ['Profesores', 'admin.profesores.index'],       // HU08
             ['Preinscripciones', 'admin.preinscripciones'], // HU09
             ['Alumnos', 'admin.alumnos'],                   // HU09 (#88)
+            ['Correcciones del día', 'admin.correcciones'], // #177
             ['—', 'Sitio web'],
             ['Noticias', 'admin.noticias'],                 // HU10 (#75)
             ['Contenidos', 'admin.contenidos'],             // HU10 (#75)
@@ -81,6 +82,7 @@
         'materias'         => 'M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z',
         'tareas'           => 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9',
         'notas'            => 'M12 2l3 6.3 7 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 7-1z',
+        'correcciones'     => 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
         'asistencia'       => 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M9 15l2 2 4-4',
         'historial'        => 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5',
     ];

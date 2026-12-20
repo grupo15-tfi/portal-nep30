@@ -2,6 +2,7 @@
 
 namespace App\Actions\Asistencia;
 
+use App\Actions\Correcciones\VentanaDeCorreccion;
 use App\Models\Asistencia;
 use App\Models\Clase;
 use App\Models\Inscripcion;
@@ -9,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HU13 (#92): registrar o corregir la asistencia de una clase.
+ * HU13 (#92): registrar la asistencia de una clase. #177: el profesor ya no corrige (ver CorregirAsistencia).
  * Contrato (#85): ejecutar(Clase $clase, array $estados): void
  *   $estados = [inscripcion_id => 'presente' | 'ausente' | 'tarde' | 'justificado']
  *   Errores: ValidationException en `estados.{inscripcion_id}` y en `clase`.
@@ -44,6 +45,15 @@ class TomarAsistencia
 
         if ($errores) {
             throw ValidationException::withMessages($errores);
+        }
+
+        // #177: el profesor solo carga. Si una asistencia ya tomada cambiaría, es una corrección:
+        // la hace la administración, el mismo día (CorregirAsistencia).
+        $tomadas = Asistencia::where('clase_id', $clase->id)->pluck('estado', 'inscripcion_id');
+        foreach ($estados as $inscripcionId => $estado) {
+            if (isset($tomadas[(int) $inscripcionId]) && $tomadas[(int) $inscripcionId] !== $estado) {
+                throw ValidationException::withMessages(['clase' => VentanaDeCorreccion::SOLO_ADMINISTRACION]);
+            }
         }
 
         DB::transaction(function () use ($clase, $estados) {

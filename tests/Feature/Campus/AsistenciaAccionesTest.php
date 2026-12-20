@@ -129,20 +129,27 @@ class AsistenciaAccionesTest extends TestCase
 
     public function test_corregir_la_asistencia_queda_en_la_auditoria_solo_si_cambia(): void
     {
-        DB::statement('SET @app_usuario_id = ?', [$this->profesora->id]);   // lo hace el middleware en cada pedido
+        // #177: el profesor no corrige; la administración sí, el mismo día de la carga (el seeder la cargó hoy)
         $clase = $this->claseDePrueba();
         $alumno2 = $this->inscripcion('alumno2@nep30.test');
 
-        TomarAsistencia::ejecutar($clase, [
-            $this->inscripcion('alumno@nep30.test')->id => 'presente',   // no cambia
-            $alumno2->id                                => 'ausente',    // justificado → ausente
-        ]);
+        $errores = $this->errores(fn () => TomarAsistencia::ejecutar($clase, [$alumno2->id => 'ausente']));
+        $this->assertSame([\App\Actions\Correcciones\VentanaDeCorreccion::SOLO_ADMINISTRACION], $errores['clase']);
+
+        $admin = User::where('email', 'admin@nep30.test')->firstOrFail();
+        $this->actingAs($admin);
+        DB::statement('SET @app_usuario_id = ?', [$admin->id]);   // lo hace el middleware en cada pedido
+        $presente = \App\Models\Asistencia::where(['clase_id' => $clase->id, 'inscripcion_id' => $this->inscripcion('alumno@nep30.test')->id])->sole();
+        $justificado = \App\Models\Asistencia::where(['clase_id' => $clase->id, 'inscripcion_id' => $alumno2->id])->sole();
+
+        \App\Actions\Asistencia\CorregirAsistencia::ejecutar($presente, 'presente');       // no cambia
+        \App\Actions\Asistencia\CorregirAsistencia::ejecutar($justificado, 'ausente');     // justificado → ausente
 
         $auditoria = DB::table('auditoria')->where(['tabla' => 'asistencias', 'accion' => 'modificacion'])->get();
         $this->assertCount(1, $auditoria);
         $this->assertSame('justificado', json_decode($auditoria->first()->valores_anteriores)->estado);
         $this->assertSame('ausente', json_decode($auditoria->first()->valores_nuevos)->estado);
-        $this->assertSame($this->profesora->id, $auditoria->first()->usuario_id);
+        $this->assertSame($admin->id, $auditoria->first()->usuario_id);
     }
 
     public function test_un_alumno_de_otro_curso_o_dado_de_baja_da_error_y_no_se_guarda_nada(): void
