@@ -25,6 +25,7 @@
             ['—', 'Gestión académica'],                     // #156: los grupos se muestran como títulos
             ['Sedes', 'admin.sedes'],
             ['Planes de estudio', 'admin.planes'],
+            ['Períodos lectivos', 'admin.periodos'],       // #187
             ['Cursos', 'admin.cursos'],
             ['Profesores', 'admin.profesores.index'],       // HU08
             ['Preinscripciones', 'admin.preinscripciones'], // HU09
@@ -69,6 +70,7 @@
         'sedes'            => 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
         'planes'           => 'M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z',
         'cursos'           => 'M3 7h18v13H3zM8 7V4h8v3',
+        'periodos'         => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
         'index'            => 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
         'preinscripciones' => 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9',
         'alumnos'          => 'M22 10 12 5 2 10l10 5zM6 12v5c3 2 9 2 12 0v-5',
