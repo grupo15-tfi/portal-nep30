@@ -2,6 +2,7 @@
 
 namespace App\Actions\Alumnos;
 
+use App\Actions\Preinscripciones\MismaCarrera;
 use App\Models\Inscripcion;
 use App\Models\Preinscripcion;
 use App\Models\User;
@@ -35,6 +36,12 @@ class DarDeAlta
         
         if (! $preinscripcion->documentacionPresentada()) {
             throw ValidationException::withMessages(['documentacion' => 'Falta registrar la documentación presentada']);
+        }
+
+        // #176: red de seguridad para preinscripciones aprobadas antes del control en la preinscripción
+        $planId = MismaCarrera::planDelCurso((int) $preinscripcion->curso_id);
+        if (MismaCarrera::tieneInscripcionActiva($preinscripcion->dni, $planId)) {
+            throw ValidationException::withMessages(['alta' => MismaCarrera::MENSAJE_ALTA]);
         }
         
         try {
