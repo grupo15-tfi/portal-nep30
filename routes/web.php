@@ -68,6 +68,8 @@ Route::middleware(['auth', 'role:administrador'])->prefix('admin')->name('admin.
     Route::view('/cursos', 'admin.cursos')->name('cursos');
     Route::view('/planes', 'admin.planes')->name('planes');
     Route::view('/sedes', 'admin.sedes')->name('sedes');
+    // #177: correcciones de notas y asistencias cargadas hoy (solo el administrador)
+    Route::view('/correcciones', 'admin.correcciones')->name('correcciones');
     // #187: períodos lectivos (cada curso pertenece a uno)
     Route::view('/periodos', 'admin.periodos')->name('periodos');
     // HU08 (#14): gestión de profesores

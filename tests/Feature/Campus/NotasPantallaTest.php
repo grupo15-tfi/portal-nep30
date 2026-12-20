@@ -106,21 +106,19 @@ class NotasPantallaTest extends TestCase
         $this->assertDatabaseMissing('evaluaciones', ['inscripcion_materia_id' => $im->id]);
     }
 
-    public function test_corrige_una_nota_existente(): void
+    public function test_la_profesora_ve_sus_notas_pero_no_las_corrige(): void
     {
+        // #177: el profesor solo carga; las correcciones las hace la administración
         $ev = Evaluacion::where('inscripcion_materia_id', $this->materiaDe('alumno@nep30.test')->id)->firstOrFail();
 
-        Livewire::actingAs($this->profesora())->test(Notas::class, ['cursoProfesor' => $this->corteYPeinado()])
-            ->call('editar', $ev->id)
-            ->assertSet('nota', '8')
-            ->assertSee('Corregir nota')
-            ->set('nota', '9,25')
-            ->call('guardar')
-            ->assertHasNoErrors()
-            ->assertSee('Se corrigió la nota de Prueba, Alumna Uno: Parcial 9,25.');
+        $html = Livewire::actingAs($this->profesora())->test(Notas::class, ['cursoProfesor' => $this->corteYPeinado()])
+            ->assertSee('Parcial')
+            ->assertSee('avisale a la administración')
+            ->html();
 
-        $this->assertEquals(9.25, (float) $ev->fresh()->nota);
-        $this->assertEquals(1, Evaluacion::where('inscripcion_materia_id', $ev->inscripcion_materia_id)->count());
+        $this->assertStringNotContainsString('wire:click="editar(', $html);
+        $this->assertStringNotContainsString('Corregir nota', $html);
+        $this->assertEquals(8, (float) $ev->fresh()->nota);
     }
 
     public function test_no_abre_alumnos_ni_notas_de_otra_materia(): void

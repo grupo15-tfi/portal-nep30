@@ -41,6 +41,11 @@ class Asistencia extends Component
     /** inscripcion_id => presente|ausente|tarde|justificado */
     public array $estados = [];
 
+    /** #177: una clase ya cargada se abre solo para ver; el profesor no corrige */
+    public bool $soloVer = false;
+
+    public const NO_CORRIGE = 'Esta asistencia ya está cargada. El profesor no la corrige: si hay un error, avisale a la administración el mismo día, que es quien la corrige.';
+
     public function mount(CursoProfesor $cursoProfesor): void
     {
         abort_unless($cursoProfesor->profesor_id === auth()->id(), 403);
@@ -53,7 +58,7 @@ class Asistencia extends Component
         }
     }
 
-    /** «Tomar asistencia de hoy»: si la clase de hoy ya existe, la abre para corregir */
+    /** «Tomar asistencia de hoy»: si la clase de hoy ya existe, la abre para verla (#177) */
     public function hoy(): void
     {
         $existente = $this->clases()->whereDate('fecha', today())->first();
@@ -70,7 +75,7 @@ class Asistencia extends Component
         $this->ventanaAbierta = true;
     }
 
-    /** Ver o corregir una clase ya cargada */
+    /** Ver una clase ya cargada. #177: solo para ver */
     public function abrir(int $claseId): void
     {
         $clase = $this->clases()->with('asistencias')->findOrFail($claseId);
@@ -83,12 +88,13 @@ class Asistencia extends Component
         $tomadas       = $clase->asistencias->pluck('estado', 'inscripcion_id');
         // Un alumno que se sumó después de la clase aparece como presente hasta que se corrija
         $this->estados = $this->alumnos()->mapWithKeys(fn ($i) => [$i->id => $tomadas[$i->id] ?? 'presente'])->all();
+        $this->soloVer = true;
         $this->ventanaAbierta = true;
     }
 
     public function cerrar(): void
     {
-        $this->reset(['ventanaAbierta', 'claseId', 'fecha', 'tema', 'suspendida', 'estados']);
+        $this->reset(['ventanaAbierta', 'claseId', 'fecha', 'tema', 'suspendida', 'estados', 'soloVer']);
         $this->resetErrorBag();
     }
 
@@ -102,7 +108,13 @@ class Asistencia extends Component
 
     public function guardar(): void
     {
-        $existente = $this->claseId ? $this->clases()->findOrFail($this->claseId) : null;
+        // #177: una clase ya cargada no se vuelve a guardar desde acá
+        if ($this->claseId) {
+            $this->addError('clase', self::NO_CORRIGE);
+
+            return;
+        }
+        $existente = null;
 
         $clase = GuardarClase::ejecutar($this->cursoProfesor, [
             'fecha'  => $this->fecha,

@@ -189,6 +189,10 @@ class AuditoriaConsultaTest extends TestCase
         $this->assertSame('Prueba, Profesora', $alta['usuario']);
         $this->assertEquals(5, $this->cambio($alta, 'nota')['despues']);
 
+        // #177: la corrige la administración, el mismo día
+        $admin = $this->usuario('admin@nep30.test');
+        $this->actingAs($admin);
+        $this->comoUsuario($admin);
         $this->travel(1)->minutes();
         GuardarNota::ejecutar([...$datos, 'nota' => 6.5], $nota);
         $correccion = $this->ultimo('evaluaciones', $nota->id);

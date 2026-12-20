@@ -101,20 +101,24 @@ class AsistenciaPantallaTest extends TestCase
         $this->assertSame(1, Clase::where('curso_profesor_id', $this->corteYPeinado()->id)->whereDate('fecha', today())->count());
     }
 
-    public function test_corrige_una_clase_anterior(): void
+    public function test_una_clase_anterior_se_ve_pero_no_se_corrige(): void
     {
+        // #177: el profesor solo carga; una clase ya cargada se abre para verla
         $clase = Clase::where('curso_profesor_id', $this->corteYPeinado()->id)->firstOrFail();
         $dos = $this->inscripcionDe('alumno2@nep30.test');
 
         $this->pantalla()
             ->call('abrir', $clase->id)
+            ->assertSet('soloVer', true)
             ->assertSet("estados.{$dos->id}", 'justificado')
+            ->assertSee('El profesor no la corrige')
+            ->assertSee('Justificado')
+            ->assertDontSee('Marcar a todos')
             ->set("estados.{$dos->id}", 'tarde')
             ->call('guardar')
-            ->assertHasNoErrors()
-            ->assertSee('Se corrigió la asistencia del 09/03/2026.');
+            ->assertHasErrors('clase');
 
-        $this->assertDatabaseHas('asistencias', ['clase_id' => $clase->id, 'inscripcion_id' => $dos->id, 'estado' => 'tarde']);
+        $this->assertDatabaseHas('asistencias', ['clase_id' => $clase->id, 'inscripcion_id' => $dos->id, 'estado' => 'justificado']);
     }
 
     public function test_una_clase_suspendida_no_cuenta(): void

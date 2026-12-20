@@ -2,6 +2,7 @@
 
 namespace App\Actions\Notas;
 
+use App\Actions\Correcciones\VentanaDeCorreccion;
 use App\Models\Evaluacion;
 use App\Models\InscripcionMateria;
 use Illuminate\Database\QueryException;
@@ -11,7 +12,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HU11 (#89): cargar o corregir una nota.
+ * HU11 (#89): cargar o corregir una nota. #177: corregir es solo del administrador, el mismo día.
  * Contrato (#84): ejecutar(array $datos, ?Evaluacion $evaluacion = null): Evaluacion
  *   $datos: inscripcion_materia_id, tipo, nota, fecha
  *   Errores: ValidationException con esas mismas claves.
@@ -22,6 +23,11 @@ class GuardarNota
 {
     public static function ejecutar(array $datos, ?Evaluacion $evaluacion = null): Evaluacion
     {
+        // #177: una nota cargada solo la corrige el administrador, y solo el mismo día de la carga
+        if ($evaluacion) {
+            VentanaDeCorreccion::controlar($evaluacion);
+        }
+
         $validos = Validator::make($datos, [
             'inscripcion_materia_id' => ['required', 'integer', Rule::exists('inscripcion_materias', 'id')],
             'tipo'                   => ['required', Rule::in(array_keys(Evaluacion::TIPOS))],
@@ -74,6 +80,10 @@ class GuardarNota
         // uq_evaluacion: misma materia, tipo y fecha
         if ($codigo === 1062) {
             return ['fecha' => 'Ya hay una nota de ese tipo en esa fecha para este alumno.'];
+        }
+
+        if ($estado === '45000' && (str_contains($texto, 'corrige la administración') || str_contains($texto, 'está cerrado'))) {
+            return ['correccion' => $texto];   // #177: lo frenó exigir_correccion()
         }
 
         if ($estado === '45000') {

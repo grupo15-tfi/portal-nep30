@@ -71,7 +71,7 @@
                         </span>
                     </div>
                     <button type="button" wire:click="abrir({{ $c->id }})">
-                        Ver o corregir<span class="sr-only"> la clase del {{ $c->fecha->format('d/m/Y') }}</span>
+                        Ver<span class="sr-only"> la clase del {{ $c->fecha->format('d/m/Y') }}</span>
                     </button>
                 </li>
             @endforeach
@@ -80,6 +80,27 @@
 
     @if ($ventanaAbierta)
         <x-ventana id="titulo-clase" :titulo="$claseId ? 'Clase del '.\Illuminate\Support\Carbon::parse($fecha)->format('d/m/Y') : 'Asistencia de hoy'" cerrar="cerrar" ancho="max-w-2xl">
+            @if ($soloVer)
+                {{-- #177: una clase cargada se ve, no se corrige --}}
+                <p class="max-w-none rounded-lg border border-borde bg-primario-claro px-3 py-2 text-sm" role="status">{{ \App\Livewire\Profesor\Asistencia::NO_CORRIGE }}</p>
+                <p class="max-w-none">
+                    @if ($suspendida) Clase suspendida. @endif
+                    @if (trim($tema) !== '') Tema: {{ $tema }} @endif
+                </p>
+                @unless ($suspendida)
+                    <ul class="max-w-none list-none p-0">
+                        @foreach ($alumnos as $i)
+                            <li wire:key="ver-{{ $i->id }}" class="flex justify-between gap-3 border-b border-borde py-1">
+                                <span>{{ $i->alumno->nombreCompleto() }}</span>
+                                <strong>{{ Asistencia::ESTADOS[$estados[$i->id] ?? 'presente'] ?? '' }}</strong>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endunless
+                <div class="mt-4 max-w-none">
+                    <button type="button" wire:click="cerrar">Cerrar</button>
+                </div>
+            @else
             <form wire:submit="guardar">
                 @error('clase') <p role="alert" class="max-w-none">{{ $message }}</p> @enderror
 
@@ -132,6 +153,7 @@
                     <button type="button" wire:click="cerrar">Cancelar</button>
                 </div>
             </form>
+            @endif
         </x-ventana>
     @endif
 </div>
