@@ -36,6 +36,11 @@ class DarDeAlta
         if (! $preinscripcion->documentacionPresentada()) {
             throw ValidationException::withMessages(['documentacion' => 'Falta registrar la documentación presentada']);
         }
+
+        // #174: que no quede en dos cursos que se dictan a la misma hora
+        if ($choque = ChoqueDeHorario::con($preinscripcion->dni, $preinscripcion->curso)) {
+            throw ValidationException::withMessages(['alta' => ChoqueDeHorario::mensaje($choque)]);
+        }
         
         try {
             [$inscripcion, $alumno, $esNuevo] = DB::transaction(function () use ($preinscripcion) {
