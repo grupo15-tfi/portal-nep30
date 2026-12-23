@@ -133,6 +133,7 @@ class Preinscripcion extends Component
 
         return view('livewire.publico.preinscripcion', [
             'cursoObj' => $curso,
+            'correoActivo' => \App\Support\Correo::activo(), // #189
             'cursada'  => OfertaTexto::cursada($curso),
             'sinCupo'  => (bool) $curso->con_lista_espera,
         ]);

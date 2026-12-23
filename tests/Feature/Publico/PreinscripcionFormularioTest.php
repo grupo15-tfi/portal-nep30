@@ -81,6 +81,7 @@ class PreinscripcionFormularioTest extends TestCase
     public function test_un_envio_correcto_muestra_la_confirmacion_y_no_crea_usuario(): void
     {
         $usuarios = User::count();
+        config(['mail.default' => 'smtp']); // #189: con el correo activo se menciona la copia al correo (oculto)
 
         $this->formulario()->call('enviar')
             ->assertHasNoErrors()
