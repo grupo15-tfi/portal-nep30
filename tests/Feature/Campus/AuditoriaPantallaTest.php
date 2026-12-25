@@ -35,16 +35,6 @@ class AuditoriaPantallaTest extends TestCase
         ]);
     }
 
-    /** Una fila del detalle: campo, antes y después, en ese orden */
-    private function assertFila(string $html, string $campo, string $antes, string $despues): void
-    {
-        $this->assertMatchesRegularExpression(
-            '#>'.preg_quote($campo, '#').'</td>\s*<td[^>]*>'.preg_quote($antes, '#').'</td>\s*<td[^>]*>'.preg_quote($despues, '#').'</td>#u',
-            $html,
-            "No está la fila «{$campo}: {$antes} → {$despues}»"
-        );
-    }
-
     private function enMarzo(User $usuario)
     {
         return Livewire::actingAs($usuario)->test(Registro::class)
@@ -75,17 +65,18 @@ class AuditoriaPantallaTest extends TestCase
 
     // ── Tabla ──────────────────────────────────────────────
 
-    public function test_muestra_fecha_usuario_accion_en_color_tabla_y_registro(): void
+    public function test_cada_renglon_cuenta_quien_lo_hizo_y_que_paso(): void
     {
         $admin = $this->usuario('admin@nep30.test');
         $id = $this->registro(['usuario_id' => $admin->id, 'accion' => 'baja', 'tabla' => 'users',
-            'registro_id' => $this->usuario('alumno2@nep30.test')->id, 'created_at' => '2026-03-05 18:30:00']);
+            'registro_id' => $this->usuario('alumno2@nep30.test')->id, 'created_at' => '2026-03-05 18:30:00',
+            'valores_anteriores' => json_encode(['activo' => 1]), 'valores_nuevos' => json_encode(['activo' => 0])]);
 
         $this->enMarzo($admin)
             ->assertSeeHtml('wire:key="auditoria-'.$id.'"')
-            ->assertSee(['05/03/2026 18:30', 'Administrador, Prueba', 'Usuarios', 'Prueba, Alumno Dos'])
-            ->assertSeeHtml('accion-baja')
-            ->assertSee('Baja');
+            ->assertSee(['05/03/2026 18:30', 'Prueba Administrador', 'Cuenta desactivada',
+                'Prueba Administrador desactivó la cuenta de Alumno Dos Prueba. Ya no puede entrar al campus.'])
+            ->assertSeeHtml('accion-baja');
     }
 
     public function test_esta_paginada_de_a_25(): void
@@ -95,7 +86,7 @@ class AuditoriaPantallaTest extends TestCase
         }
 
         $pantalla = $this->enMarzo($this->usuario('admin@nep30.test'))
-            ->assertSee('30 registros')->assertSee('Página 1 de 2')
+            ->assertSee('30 movimientos')->assertSee('Página 1 de 2')
             ->assertSee('02/03/2026 10:30');                       // lo más reciente primero
         $this->assertCount(25, $pantalla->viewData('registros')->items());
 
@@ -151,70 +142,60 @@ class AuditoriaPantallaTest extends TestCase
     {
         $this->enMarzo($this->usuario('admin@nep30.test'))
             ->set('usuario', 'Inexistente')
-            ->assertSee('No hay registros con esos filtros');
+            ->assertSee('No hay movimientos con esos filtros');
     }
 
     // ── Detalle ────────────────────────────────────────────
 
-    public function test_ver_detalle_muestra_campo_antes_y_despues(): void
+    public function test_ver_detalle_cuenta_el_movimiento_y_como_quedo(): void
     {
+        $nota = DB::table('evaluaciones')->first();       // la del seeder: parcial de la Alumna Uno en Corte
         $id = $this->registro([
-            'tabla' => 'evaluaciones', 'accion' => 'modificacion', 'registro_id' => 999,
-            'valores_anteriores' => json_encode(['nota' => 5, 'tipo' => 'parcial', 'fecha' => '2026-04-20']),
-            'valores_nuevos' => json_encode(['nota' => 6.5, 'tipo' => 'parcial', 'fecha' => '2026-04-27']),
+            'usuario_id' => $this->usuario('profesor@nep30.test')->id,
+            'tabla' => 'evaluaciones', 'accion' => 'modificacion', 'registro_id' => $nota->id,
+            'valores_anteriores' => json_encode(['tipo' => 'parcial', 'nota' => 5, 'fecha' => '2026-02-20']),
+            'valores_nuevos' => json_encode(['tipo' => 'parcial', 'nota' => 6.5, 'fecha' => '2026-02-20']),
         ]);
 
-        $pantalla = $this->enMarzo($this->usuario('admin@nep30.test'))
-            ->assertDontSee('Detalle del cambio')
+        $pantalla = $this->enMarzo($this->usuario('auditor@nep30.test'))
+            ->assertDontSee('Datos técnicos')
             ->call('verDetalle', $id)
-            ->assertSee(['Detalle del cambio', 'Notas: n.º 999 (ya no existe)', 'Sistema'])
-            ->assertDontSee('Tipo de evaluación');                   // solo lo que cambió
+            ->assertSee(['Nota corregida', 'Nota: era', 'Nota: ahora es', 'Módulo 1: Corte y peinado', 'Peluquería'])
+            ->assertSee('Profesora Prueba corrigió la nota de Alumna Uno Prueba en el parcial de Corte y peinado: tenía un 5 y ahora tiene un 6,50.');
+        $this->assertMatchesRegularExpression('/El lunes 2 de marzo( de 2026)?, a las 10:00, Profesora Prueba corrigió/u', $pantalla->html());
 
-        $this->assertFila($pantalla->html(), 'Nota', '5', '6.5');                  // nombre legible del campo
-        $this->assertFila($pantalla->html(), 'Fecha', '20/04/2026', '27/04/2026');  // fechas en dd/mm/aaaa
-
-        $pantalla->call('cerrar')->assertDontSee('Detalle del cambio');
+        $pantalla->call('cerrar')->assertDontSee('Datos técnicos');
     }
 
     public function test_el_detalle_es_legible_para_quien_no_programa(): void
     {
         $id = $this->registro([
-            'tabla' => 'users', 'accion' => 'modificacion',
-            'valores_anteriores' => json_encode(['activo' => 1, 'email' => 'a@nep30.test']),
-            'valores_nuevos' => json_encode(['activo' => 0, 'email' => 'b@nep30.test', 'password_cambiada' => true]),
+            'tabla' => 'inscripciones', 'accion' => 'alta', 'registro_id' => DB::table('inscripciones')->value('id'),
+            'valores_nuevos' => json_encode(['alumno_id' => 1, 'curso_id' => 1, 'estado' => 'activa']),
         ]);
 
-        $html = $this->enMarzo($this->usuario('auditor@nep30.test'))->call('verDetalle', $id)->html();
+        $html = $this->enMarzo($this->usuario('auditor@nep30.test'))->call('verDetalle', $id)
+            ->assertSee('Inscripción nueva')->assertDontSee(': era')->html();    // algo nuevo no tiene «antes»
 
-        $this->assertFila($html, 'Activo', 'Sí', 'No');
-        $this->assertFila($html, 'Correo', 'a@nep30.test', 'b@nep30.test');
-        $this->assertFila($html, 'Cambió la contraseña', '—', 'Sí');
-        $this->assertStringNotContainsString('>password_cambiada<', $html);
+        foreach (['curso_id', 'alumno_id', '>Alta<', '>Modificación<', '>Tabla<', '>Antes<'] as $tecnico) {
+            $this->assertStringNotContainsString($tecnico, $html, "No debería aparecer «{$tecnico}»");
+        }
+        // La IP está, pero solo dentro de «Datos técnicos»
+        $this->assertStringContainsString('127.0.0.1', $html);
+        $this->assertStringNotContainsString('127.0.0.1', preg_replace('#<details.*?</details>#s', '', $html));
     }
 
-    public function test_muestra_nombres_en_vez_de_numeros_internos(): void
+    public function test_los_textos_que_escribe_un_usuario_se_muestran_escapados(): void
     {
-        $nota = DB::table('evaluaciones')->first();       // la del seeder: parcial de la Alumna Uno en Corte
-        $curso = DB::table('inscripciones')->value('curso_id');
-        $id = $this->registro([
-            'tabla' => 'evaluaciones', 'accion' => 'alta', 'registro_id' => $nota->id,
-            'valores_nuevos' => json_encode(['inscripcion_materia_id' => $nota->inscripcion_materia_id, 'nota' => 8]),
-        ]);
-        $id2 = $this->registro([
-            'tabla' => 'inscripciones', 'accion' => 'alta', 'registro_id' => DB::table('inscripciones')->value('id'),
-            'valores_nuevos' => json_encode(['curso_id' => $curso]),
+        $this->registro([
+            'tabla' => 'inscripciones', 'accion' => 'baja', 'registro_id' => DB::table('inscripciones')->value('id'),
+            'valores_anteriores' => json_encode(['estado' => 'activa']),
+            'valores_nuevos' => json_encode(['estado' => 'baja', 'motivo_baja' => '<script>alert(1)</script>']),
         ]);
 
-        $pantalla = $this->enMarzo($this->usuario('auditor@nep30.test'))
-            ->assertSee('Prueba, Alumna Uno · Módulo 1: Corte y peinado')       // columna «Sobre» de la nota
-            ->assertSee('Prueba, Alumna Uno · Peluquería');                     // y de la inscripción
-
-        $html = $pantalla->call('verDetalle', $id)->html();
-        $this->assertStringContainsString('en Notas: Prueba, Alumna Uno · Módulo 1: Corte y peinado', $html);
-        $this->assertFila($html, 'Alumno y módulo', '—', 'Prueba, Alumna Uno · Módulo 1: Corte y peinado');
-
-        $html = $pantalla->call('verDetalle', $id2)->html();
-        $this->assertMatchesRegularExpression('#>Curso</td>\s*<td[^>]*>—</td>\s*<td[^>]*>Peluquería · [^<]+ · turno [^<]+</td>#u', $html);
+        $this->enMarzo($this->usuario('auditor@nep30.test'))
+            ->assertSee('El motivo fue: «<script>alert(1)</script>»')      // escapado
+            ->assertDontSeeHtml('<script>alert(1)</script>');
     }
 
     // ── Solo lectura ───────────────────────────────────────
