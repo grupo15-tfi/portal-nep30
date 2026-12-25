@@ -132,6 +132,21 @@ class AuditoriaPantallaTest extends TestCase
         $this->assertSame(DB::table('auditoria')->count(), $pantalla->viewData('registros')->total());
     }
 
+    public function test_limpiar_filtros_esta_siempre_y_se_activa_al_filtrar(): void
+    {
+        $desactivado = '#<button[^>]*wire:click="limpiar"[^>]*\sdisabled[^>]*>\s*Limpiar filtros#';
+
+        $pantalla = Livewire::actingAs($this->usuario('admin@nep30.test'))->test(Registro::class)
+            ->assertSee('Limpiar filtros');
+        $this->assertMatchesRegularExpression($desactivado, $pantalla->html());
+
+        $pantalla->set('accion', 'baja')->assertSee('Limpiar filtros');
+        $this->assertDoesNotMatchRegularExpression($desactivado, $pantalla->html());
+
+        $pantalla->call('limpiar')->assertSet('accion', '')->assertSee('Limpiar filtros');
+        $this->assertMatchesRegularExpression($desactivado, $pantalla->html());
+    }
+
     public function test_sin_resultados_lo_dice(): void
     {
         $this->enMarzo($this->usuario('admin@nep30.test'))
