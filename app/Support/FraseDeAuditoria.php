@@ -104,6 +104,11 @@ class FraseDeAuditoria
                 : ['Preinscripción nueva', $hizo];
         }
 
+        // #199: estaba aprobada y se dejó sin efecto (no es lo mismo que rechazar una nueva)
+        if ($this->antes('estado') === 'aprobada' && $this->ahora('estado') === 'rechazada') {
+            return ['Aprobación anulada', "{$this->quien} anuló la aprobación de la preinscripción de {$this->persona}{$curso}.".$this->motivo('observacion')];
+        }
+
         if ($this->cambio('estado')) {
             return match ($this->ahora('estado')) {
                 'aprobada'  => ['Preinscripción aprobada', "{$this->quien} aprobó la preinscripción de {$this->persona}{$curso}."],
