@@ -19,6 +19,17 @@ Los comandos de `php artisan` usan siempre esta forma, para no romper los permis
 sudo -u <usuario-publicación> sh -c 'cd /home/nepyfp30.com/portal && /opt/remi/php84/root/usr/bin/php artisan COMANDO'
 ```
 
+Ese comando tiene cuatro partes:
+
+| Parte del comando | Para qué sirve |
+|---|---|
+| `sudo -u <usuario-publicación>` | Ejecuta lo que sigue como ese usuario (`-u` indica cuál), y no como root |
+| `sh -c '…'` | Abre una terminal nueva y ejecuta lo que está entre comillas. `-c` significa «el comando es este texto». Así, todo lo de adentro corre con el usuario indicado |
+| `cd … &&` | Entra a la carpeta del portal. `&&` hace que lo siguiente se ejecute solo si eso salió bien |
+| `/opt/remi/php84/…/php artisan COMANDO` | Ejecuta una tarea del portal con PHP 8.4 |
+
+Esta guía supone un manejo básico de la terminal de Linux. Si un comando no se conoce, conviene averiguar qué hace **antes** de ejecutarlo: `man sudo` o `curl --help`, por ejemplo, muestran la ayuda de cada uno.
+
 **Nunca correr `artisan` como root.** Los archivos que crea quedan a nombre de root y el sitio puede dejar de funcionar.
 
 ---
@@ -70,7 +81,7 @@ Staging es una máquina temporal, ajena a la escuela, y puede darse de baja. Pro
 
 Se define en GitHub: **Settings → Environments → produccion → Required reviewers**. Para cambiar a esa persona, agregar primero a la nueva y después quitar a la anterior. Conviene que haya dos.
 
-Si el repositorio pasa a ser privado, comprobar antes que el plan de GitHub mantenga esta aprobación. Sin ella, un cambio en `main` podría publicarse sin que nadie lo autorice.
+**El repositorio tiene que seguir siendo público.** Con un plan gratuito, si pasa a privado se pierden la aprobación manual y los secretos de los entornos, y la publicación deja de funcionar como describe esta guía (sección 12).
 
 ### Antes de aprobar
 
@@ -238,6 +249,7 @@ Se probó el 21/12/2026. En Gmail llegó a Recibidos, con DKIM, SPF y DMARC apro
 |---|---|---|---|
 | Completa: archivos, base, correo y configuración | Todos los días, a medianoche | `/var/backups/virtualmin/AAAA-MM-DD`, en el servidor | 7 días |
 | La misma, fuera del servidor | Todos los días, 1:30 | Carpeta `Respaldos-NEP30` del Google Drive de la escuela | 14 días |
+| Sin conexión: la misma, en un disco externo | A mano, una vez por semana | Disco guardado bajo llave en la escuela | Las últimas 4 semanales y una por mes |
 
 La subida la hace `/etc/cron.d/respaldo-drive`. **Si falla, no avisa.** Hay que mirar la carpeta una vez por semana.
 
@@ -258,6 +270,25 @@ La conexión usa el proyecto «Respaldos NEP30» de Google Cloud. Si se borra es
 
 Las copias tienen datos personales y claves. **La carpeta no se comparte con nadie.**
 
+### Copia sin conexión
+
+> A la fecha de esta guía (26/12/2026) todavía no se hizo. La tiene que empezar la escuela.
+
+Las copias del servidor y las del Drive están conectadas entre sí: el propio servidor tiene permiso para subir y borrar en esa carpeta. **Si un atacante toma el servidor, puede cifrar el sitio y borrar también las copias.** Por eso tiene que haber una que no esté conectada a nada.
+
+Hacen falta **dos discos externos o pendrives** que se usen solo para esto, uno por semana y alternados:
+
+1. Desde una computadora de confianza y con antivirus, entrar al Google Drive de la escuela y descargar la carpeta del día más reciente.
+2. Conectar el disco y copiarla en una carpeta con la fecha.
+3. Comprobar que estén todos los archivos y que pesen lo mismo que en el Drive.
+4. **Expulsar y desconectar el disco.** Si queda conectado, un virus también lo puede cifrar.
+5. Borrar la copia que quedó en Descargas y vaciar la papelera.
+6. Guardar el disco bajo llave. El otro, si se puede, en otro edificio.
+
+El disco lleva datos personales y claves, así que tiene que estar **cifrado con contraseña** (por ejemplo, con BitLocker o VeraCrypt). La contraseña la guardan dos personas de la escuela, separada del disco: si se pierde, la copia no sirve.
+
+**Si se sospecha un ataque**, no conectar el disco al servidor ni a una computadora que pueda estar afectada. Primero se prepara un servidor limpio y después se restaura.
+
 ### Restaurar
 
 > Restaurar reemplaza los datos actuales por los de la copia. Antes, hacer una copia de cómo está todo ahora.
@@ -277,13 +308,14 @@ Las copias tienen datos personales y claves. **La carpeta no se comparte con nad
 
 | Tarea | Cada cuánto |
 |---|---|
-| Mirar que haya copias recientes en el Drive | Semanal |
+| Mirar que haya copias recientes en el Drive y hacer la copia sin conexión | Semanal |
 | Reiniciar el servidor, en un horario sin uso | Mensual |
 | Revisar el espacio libre del disco | Mensual |
 | Revisar que el certificado del sitio esté vigente | Mensual |
 | Probar una restauración | Cada 3 meses |
 | Actualizar PHP, MariaDB y Virtualmin, con una copia reciente | Cada pocos meses |
 | Actualizar las dependencias del proyecto, con un PR y los tests | Cada pocos meses |
+| Revisar el uso y los límites de los servicios gratuitos (sección 12) | Cada 3 meses |
 | Cambiar las claves de los administradores | Anual, o cuando alguien se va |
 
 Los parches de seguridad del sistema se instalan solos todos los días. El servidor **no** se reinicia solo: los del núcleo recién tienen efecto con el reinicio mensual.
@@ -329,3 +361,31 @@ El certificado vence el **02/03/2027** y está configurado para renovarse solo. 
 - [ ] Quitarlo del repositorio y de los que aprueban publicaciones, después de poner a otra persona.
 - [ ] Cambiar la llave de publicación y las claves de la base.
 - [ ] Quitarlo del proyecto de Google Cloud y de Brevo.
+
+---
+
+## 12. Límites de los servicios gratuitos
+
+El portal es un sistema real que usa servicios en su plan gratuito. Alcanzan para el uso actual, pero tienen límites. Los datos son del **26/12/2026** y pueden cambiar: conviene confirmarlos en la página de cada servicio.
+
+| Servicio | Límite gratuito | Qué pasa si se supera |
+|---|---|---|
+| **Brevo** (correos) | 300 correos por día, sumando todos los envíos de la cuenta. Lo que no se usa no se acumula | Los correos siguientes no salen ese día. Para enviar más hay que pagar un plan |
+| **GitHub** (código) | Repositorios públicos ilimitados | Público significa que **cualquiera lo puede leer** |
+| **GitHub Actions** (tests y publicación) | Gratis en repositorios públicos con las máquinas comunes | En uno privado hay un cupo por mes, y lo que se pase se cobra |
+| **Google Drive** (copias) | 15 GB, compartidos entre Drive, Gmail y Fotos | Dejan de subirse las copias, y **la cuenta tampoco puede enviar ni recibir correos** |
+| **OpenStreetMap** (mapas y búsqueda de direcciones) | Uso moderado. Como máximo, 1 búsqueda de dirección por segundo en todo el sitio | Pueden bloquear el acceso, y los mapas dejan de verse |
+| **Let's Encrypt** (certificado) | Gratis. Se renueva cada pocos meses | Si no se renueva, el navegador muestra el sitio como no seguro |
+
+**Qué se puede hacer y qué no**
+
+- **Brevo:** usarlo solo para los avisos del portal. No mandar desde esa cuenta campañas ni correos masivos: gastan el mismo cupo y los avisos de preinscripción dejan de salir. En una inscripción con mucha gente, mirar el consumo del día en el panel de Brevo.
+- **GitHub:** no pasar el repositorio a privado sin contratar antes un plan que mantenga la aprobación manual y los secretos de los entornos. No subir nunca claves, datos de personas ni copias de la base.
+- **GitHub Actions:** no usar máquinas más grandes que las comunes («larger runners»): se cobran siempre, aunque el repositorio sea público.
+- **Google Drive:** las copias ocupan poco, unos 300 MB en total al 26/12/2026, y crecen con las tareas y entregas que se suben. No usar esa cuenta para guardar fotos ni videos.
+- **Google Cloud:** el proyecto «Respaldos NEP30» solo sirve para conectar el Drive. No activar la facturación ni otros servicios en él.
+- **OpenStreetMap:** no borrar del mapa el texto «© OpenStreetMap» ni enviarle datos personales.
+
+**Para evitar gastos inesperados**, no cargar una tarjeta en ninguno de estos servicios sin que la escuela lo decida antes. Quien cambie de plan tiene que anotar cuánto cuesta, quién lo paga y cuándo se renueva.
+
+**El servidor y el dominio no son gratuitos.** La escuela tiene que saber quién los paga y cuándo vencen: si se dejan de pagar, se cae todo, incluidas las copias que están en el servidor.
