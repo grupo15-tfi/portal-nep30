@@ -3,6 +3,7 @@
 namespace App\Actions\Preinscripciones;
 
 use App\Events\PreinscripcionRecibida;
+use App\Models\Curso;
 use App\Models\Preinscripcion;
 use App\Support\Genero;
 use Carbon\Carbon;
@@ -92,12 +93,12 @@ class Preinscribir
     }
 
     /**
-     * #176: no se puede tener dos trámites en la misma carrera. Si el que ya existe es una
+     * #176: no se puede tener dos trámites en la misma carrera y período. Si el que ya existe es una
      * preinscripción abierta en este mismo curso, se mantiene el aviso de siempre (DUPLICADA).
      */
     private static function controlarMismaCarrera(array $validos): void
     {
-        if (! MismaCarrera::tieneTramite($validos['dni'], MismaCarrera::planDelCurso((int) $validos['curso_id']))) {
+        if (! MismaCarrera::tieneTramite($validos['dni'], Curso::findOrFail($validos['curso_id']))) {
             return;
         }
 

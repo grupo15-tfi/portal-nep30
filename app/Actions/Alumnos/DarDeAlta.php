@@ -39,9 +39,13 @@ class DarDeAlta
         }
 
         // #176: red de seguridad para preinscripciones aprobadas antes del control en la preinscripción
-        $planId = MismaCarrera::planDelCurso((int) $preinscripcion->curso_id);
-        if (MismaCarrera::tieneInscripcionActiva($preinscripcion->dni, $planId)) {
+        if (MismaCarrera::tieneInscripcionActiva($preinscripcion->dni, $preinscripcion->curso)) {
             throw ValidationException::withMessages(['alta' => MismaCarrera::MENSAJE_ALTA]);
+        }
+
+        // #174: que no quede en dos cursos que se dictan a la misma hora
+        if ($choque = ChoqueDeHorario::con($preinscripcion->dni, $preinscripcion->curso)) {
+            throw ValidationException::withMessages(['alta' => ChoqueDeHorario::mensaje($choque)]);
         }
         
         try {

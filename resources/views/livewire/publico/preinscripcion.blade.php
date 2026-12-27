@@ -33,13 +33,20 @@
                 <p class="mb-3 inline-flex size-12 items-center justify-center rounded-full bg-green-100 text-2xl font-bold text-green-600" aria-hidden="true">✓</p>
                 <h2 id="titulo-listo" class="mt-0 mb-2 font-titulos text-2xl md:text-3xl">Recibimos tu preinscripción</h2>
                 <p class="text-lg mb-2">Te anotaste en {{ $cursoObj->plan }} · Turno {{ $cursoObj->turno }} · {{ $cursoObj->sede }}.</p>
-                <p class="text-texto-suave mb-3">La secretaría la revisa y te avisa por correo. Para completar la inscripción llevá la fotocopia del DNI a la sede.</p>
+                <p class="text-texto-suave mb-3">La secretaría la revisa y se va a comunicar con vos por teléfono o por correo. Para completar la inscripción llevá la fotocopia del DNI a la sede.</p>
             @endif
 
-            <p class="text-sm text-texto-suave mb-5">
-                Código de seguimiento: <strong class="text-texto">{{ $resultado['codigo'] }}</strong>
-                · También te lo mandamos a {{ $resultado['email_oculto'] }}
-            </p>
+            {{-- #189: el código se muestra siempre y no se promete un correo que puede no llegar --}}
+            <div class="mb-5 rounded-lg border border-borde bg-gray-50 p-4" data-codigo>
+                <p class="m-0 text-sm text-texto-suave">Tu código de seguimiento</p>
+                <p class="my-1 text-2xl font-bold tracking-wide text-texto">{{ $resultado['codigo'] }}</p>
+                <p class="m-0 text-sm text-texto-suave">Guardalo (anotalo o sacale una captura): es el número que te van a pedir en la sede.</p>
+                @if ($correoActivo)
+                    <p class="mt-2 mb-0 text-sm text-texto-suave" data-aviso-correo>
+                        Te vamos a enviar una copia a {{ $resultado['email_oculto'] }}. Si no te llega en unos minutos, revisá la carpeta de correo no deseado o comunicate con la sede.
+                    </p>
+                @endif
+            </div>
             <p class="flex flex-col gap-3 sm:flex-row mb-0">
                 <a href="{{ route('oferta') }}" class="boton inline-flex min-h-11 items-center justify-center rounded bg-primario px-5 py-2.5 font-semibold text-white hover:bg-primario/90">Ver otros cursos</a>
                 <a href="{{ route('inicio') }}" class="boton inline-flex min-h-11 items-center justify-center rounded border-2 border-primario px-5 py-2 font-semibold text-primario hover:bg-primario-claro">Volver al inicio</a>

@@ -10,6 +10,7 @@ use App\Actions\Preinscripciones\Preinscribir;
 use App\Actions\Preinscripciones\RegistrarDocumentacion;
 use App\Events\PreinscripcionRecibida;
 use App\Models\Curso;
+use App\Models\PeriodoLectivo;
 use App\Models\Preinscripcion;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -20,7 +21,7 @@ use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /**
- * #176: una persona no puede estar en la misma carrera (plan) en dos cursos a la vez.
+ * #176: una persona no puede estar en la misma carrera (plan) en dos cursos del mismo período.
  * Datos de DatosDePruebaSeeder:
  *   - La alumna de prueba (DNI 30000001) cursa Peluquería (Sede Central, tarde), inscripción activa.
  *   - DNI 30000005 tiene una preinscripción pendiente en Informática (Sede Central, mañana).
@@ -53,6 +54,18 @@ class MismaCarreraTest extends TestCase
             'plan_id' => $base->plan_id, 'sede_id' => $base->sede_id, 'periodo_id' => $base->periodo_id,
             'turno' => $turno, 'dias' => 'Lunes a viernes', 'hora_inicio' => '19:00', 'hora_fin' => '22:00', 'cupo' => 30,
         ]);
+    }
+
+    /** El mismo curso, abierto en el período del año siguiente */
+    private function cursoDelAnioSiguiente(string $plan): Curso
+    {
+        $base = $this->cursoDe($plan);
+        $anio = $base->periodoLectivo->anio + 1;
+        $periodo = PeriodoLectivo::firstOrCreate(['anio' => $anio, 'cuatrimestre' => $base->periodoLectivo->cuatrimestre],
+            ['fecha_inicio' => "{$anio}-03-01", 'fecha_fin' => "{$anio}-12-15", 'estado' => 'activo']);
+
+        return Curso::create([...$base->only(['plan_id', 'sede_id', 'turno', 'dias', 'hora_inicio', 'hora_fin']),
+            'periodo_id' => $periodo->id, 'cupo' => 30]);
     }
 
     private function datos(int $cursoId, string $dni = '40123456'): array
@@ -161,6 +174,42 @@ class MismaCarreraTest extends TestCase
         $otro = $this->otroCursoDe('Peluquería');
 
         $this->assertSame('pendiente', Preinscribir::ejecutar($this->datos($otro->id, '30000001'))->estado);
+    }
+
+    // ---------- Otro período ----------
+
+    public function test_quien_curso_este_anio_se_puede_anotar_y_dar_de_alta_el_siguiente(): void
+    {
+        $siguiente = $this->cursoDelAnioSiguiente('Peluquería');   // la alumna sigue «activa» en el actual
+
+        $pre = Preinscribir::ejecutar($this->datos($siguiente->id, '30000001'));
+        $this->assertSame('pendiente', $pre->estado);
+        $this->assertSame('activa', DarDeAlta::ejecutar($this->altaLista($pre))->estado);
+    }
+
+    public function test_una_aprobada_que_nunca_se_presento_no_bloquea_el_anio_siguiente(): void
+    {
+        AprobarPreinscripcion::ejecutar($this->pendienteDeInformatica());
+
+        $pre = Preinscribir::ejecutar($this->datos($this->cursoDelAnioSiguiente('Informática')->id, '30000005'));
+
+        $this->assertSame('pendiente', $pre->estado);
+    }
+
+    public function test_dentro_del_anio_siguiente_tampoco_se_repite_la_carrera(): void
+    {
+        $siguiente = $this->cursoDelAnioSiguiente('Peluquería');
+        Preinscribir::ejecutar($this->datos($siguiente->id));
+        $otro = Curso::create([...$siguiente->only(['plan_id', 'sede_id', 'periodo_id', 'dias']), 'turno' => 'noche', 'cupo' => 30]);
+
+        $this->assertSame([MismaCarrera::MENSAJE], $this->erroresDe($this->datos($otro->id))['dni']);
+    }
+
+    private function pendienteDeInformatica(): Preinscripcion
+    {
+        $this->actingAs(User::factory()->conRol('administrador')->create());
+
+        return Preinscripcion::where('dni', '30000005')->firstOrFail();
     }
 
     // ---------- Red de seguridad en el alta ----------

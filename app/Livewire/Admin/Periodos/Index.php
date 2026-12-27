@@ -82,8 +82,15 @@ class Index extends Component
         ];
 
         if ($this->periodoId) {
-            PeriodoLectivo::findOrFail($this->periodoId)->update($datos);
-            session()->flash('ok', 'Período actualizado.');
+            $periodo = PeriodoLectivo::findOrFail($this->periodoId);
+            $antes = $periodo->estado;
+            $periodo->update($datos);
+            // #191: si el cambio de estado se hizo desde el formulario, el aviso es el mismo que con el botón
+            session()->flash('ok', match (true) {
+                $antes === 'activo' && $datos['estado'] === 'cerrado' => self::AVISO_CERRADO,
+                $antes === 'cerrado' && $datos['estado'] === 'activo' => self::AVISO_REABIERTO,
+                default => 'Período actualizado.',
+            });
         } else {
             PeriodoLectivo::create($datos);
             session()->flash('ok', 'Período creado. Ya se puede elegir en Cursos.');
@@ -124,16 +131,19 @@ class Index extends Component
         $this->ventanaAbierta = true;
     }
 
-    /** Cierra o reabre el período. Cerrado, deja de aparecer en el formulario de Cursos. */
+    /** #191: cerrar un período también saca sus cursos del sitio, y eso se avisa */
+    public const AVISO_CERRADO = 'Período cerrado. Sus cursos ya no se muestran en la oferta del sitio ni reciben preinscripciones, y no se puede elegir para cursos nuevos.';
+
+    public const AVISO_REABIERTO = 'Período reabierto. Sus cursos activos vuelven a mostrarse en la oferta del sitio y a recibir preinscripciones.';
+
+    /** Cierra o reabre el período. Cerrado, sus cursos salen de la oferta pública y el período no se ofrece en Cursos. */
     public function cambiarEstado(int $id): void
     {
         $periodo = PeriodoLectivo::findOrFail($id);
         $periodo->estado = $periodo->estado === 'activo' ? 'cerrado' : 'activo';
         $periodo->save();
 
-        session()->flash('ok', $periodo->estado === 'cerrado'
-            ? 'Período cerrado. Ya no se ofrece para cursos nuevos.'
-            : 'Período reabierto.');
+        session()->flash('ok', $periodo->estado === 'cerrado' ? self::AVISO_CERRADO : self::AVISO_REABIERTO);
     }
 
     /** Cierra la ventana y vacía el formulario (Cancelar, Esc o después de guardar) */

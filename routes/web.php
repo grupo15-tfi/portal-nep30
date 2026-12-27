@@ -134,6 +134,10 @@ Route::middleware(['auth', 'role:auditor'])->prefix('auditor')->name('auditor.')
     Route::view('/auditoria', 'auditor.auditoria')->name('auditoria');
     // #162: estadísticas de alumnos por plan en PDF (en pantalla están en el Inicio)
     Route::get('/estadisticas/pdf', EstadisticasPdfController::class)->name('estadisticas.pdf');
+    // #178, #179 y #180: cursos, con sus alumnos, profesores, asistencia, notas y entregas (solo lectura)
+    Route::get('/cursos', fn () => view('auditor.cursos', ['modo' => 'cursos']))->name('cursos');
+    Route::get('/cursos/{curso}', fn (\App\Models\Curso $curso) => view('auditor.curso', ['curso' => $curso]))->name('cursos.ver');
+    Route::get('/asistencia', fn () => view('auditor.cursos', ['modo' => 'asistencia']))->name('asistencia');
     // Historias del rol Auditor: sus rutas van acá
 });
 
