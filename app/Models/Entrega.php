@@ -14,6 +14,8 @@ class Entrega extends Model
     protected $table = 'entregas';
     /** Igual que chk_entrega_tipo */
     public const TIPOS = ['pdf', 'docx', 'jpg', 'png', 'zip'];
+    /** #203: los que el navegador puede mostrar, con el tipo que se le informa (nunca el que diga el archivo) */
+    public const TIPOS_QUE_SE_VEN = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png'];
     /** 10 MB en bytes, igual que chk_entrega_tam */
     public const TAMANO_MAXIMO = 10485760;
     protected $fillable = [

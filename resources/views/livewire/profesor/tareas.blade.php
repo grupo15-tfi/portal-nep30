@@ -37,6 +37,10 @@
                                     <button type="button" wire:click="editar({{ data_get($t, 'tarea_id') }})">
                                         Editar<span class="sr-only">: {{ data_get($t, 'titulo') }}</span>
                                     </button>
+                                    @if ($conConsigna && data_get($t, 'tipo'))
+                                        <x-archivo-enlaces :ver="route('tareas.ver', data_get($t, 'tarea_id'))" :descargar="route('tareas.archivo', data_get($t, 'tarea_id'))"
+                                                           :tipo="data_get($t, 'tipo')" que="consigna" :detalle="': '.data_get($t, 'titulo')" />
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -85,10 +89,8 @@
                                         @if ($entregoId)
                                             <div class="flex flex-wrap items-center gap-2">
                                                 @if ($conDescargas)
-                                                    <a href="{{ route('entregas.archivo', $entregoId) }}"
-                                                       class="boton inline-flex items-center rounded border border-primario px-3 py-1.5 font-semibold text-primario no-underline hover:bg-primario-claro">
-                                                        Descargar<span class="sr-only"> la entrega de {{ data_get($e, 'apellido') }}</span>
-                                                    </a>
+                                                    <x-archivo-enlaces :ver="route('entregas.ver', $entregoId)" :descargar="route('entregas.archivo', $entregoId)"
+                                                                       :tipo="data_get($e, 'tipo')" :detalle="' la entrega de '.data_get($e, 'apellido')" />
                                                 @endif
                                                 <button type="button" wire:click="devolver({{ $entregoId }})">
                                                     {{ data_get($e, 'devuelta') ? 'Editar devolución' : 'Devolver' }}<span class="sr-only">: {{ data_get($e, 'apellido') }}</span>

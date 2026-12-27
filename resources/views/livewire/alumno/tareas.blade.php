@@ -58,16 +58,12 @@
 
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                         @if ($conConsigna && data_get($t, 'tiene_archivo'))
-                            <a href="{{ route('tareas.archivo', data_get($t, 'tarea_id')) }}"
-                               class="boton inline-flex items-center rounded border border-primario px-3 py-1.5 font-semibold text-primario no-underline hover:bg-primario-claro">
-                                Descargar consigna<span class="sr-only">: {{ data_get($t, 'titulo') }}</span>
-                            </a>
+                            <x-archivo-enlaces :ver="route('tareas.ver', data_get($t, 'tarea_id'))" :descargar="route('tareas.archivo', data_get($t, 'tarea_id'))"
+                                               :tipo="data_get($t, 'tipo')" que="consigna" :detalle="': '.data_get($t, 'titulo')" />
                         @endif
                         @if ($entrega && $conDescargas)
-                            <a href="{{ route('entregas.archivo', data_get($entrega, 'id')) }}"
-                               class="boton inline-flex items-center rounded border border-primario px-3 py-1.5 font-semibold text-primario no-underline hover:bg-primario-claro">
-                                Ver mi entrega<span class="sr-only">: {{ data_get($t, 'titulo') }}</span>
-                            </a>
+                            <x-archivo-enlaces :ver="route('entregas.ver', data_get($entrega, 'id'))" :descargar="route('entregas.archivo', data_get($entrega, 'id'))"
+                                               :tipo="data_get($entrega, 'tipo')" que="mi entrega" :detalle="': '.data_get($t, 'titulo')" />
                         @endif
                         {{-- Antes del vencimiento: entregar o reemplazar. Después: solo la primera entrega (queda fuera de término) --}}
                         @if (! $entrega || ! $vencida)
