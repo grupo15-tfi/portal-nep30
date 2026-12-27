@@ -1,68 +1,118 @@
 <div>
-    <h1>Correcciones del día</h1>
-    <p>Las notas y las asistencias cargadas <strong>hoy</strong> se pueden corregir hasta las 23:59. Después quedan cerradas y no las cambia nadie. Los profesores solo cargan: las correcciones se hacen acá y quedan en la auditoría.</p>
+    <h1>Correcciones</h1>
+    <p>Los profesores solo cargan: las correcciones se hacen acá y quedan en la auditoría. Lo cargado <strong>hoy</strong> se corrige directamente hasta las 23:59. Lo de <strong>días anteriores</strong> necesita la autorización de la dirección.</p>
 
     @if ($aviso) <p role="status">{{ $aviso }}</p> @endif
 
-    <div class="mb-4">
-        <label for="cursoId">Curso</label>
-        <select id="cursoId" wire:model.live="cursoId">
-            <option value="">Todos los cursos</option>
-            @foreach ($cursos as $id => $nombre)
-                <option value="{{ $id }}">{{ $nombre }}</option>
-            @endforeach
-        </select>
+    <div class="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+            <label for="ver">Cuándo se cargó</label>
+            <select id="ver" wire:model.live="ver">
+                <option value="hoy">Hoy</option>
+                <option value="anteriores">Días anteriores</option>
+            </select>
+        </div>
+        <div>
+            <label for="cursoId">Curso</label>
+            <select id="cursoId" wire:model.live="cursoId">
+                <option value="">Todos los cursos</option>
+                @foreach ($cursos as $id => $nombre)
+                    <option value="{{ $id }}">{{ $nombre }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
+            <label for="buscar">Alumno o DNI</label>
+            <input id="buscar" type="search" wire:model.live.debounce.300ms="buscar" placeholder="Ej.: Pérez">
+        </div>
+        <div>
+            <label for="dia">Fecha de la clase o nota</label>
+            <input id="dia" type="date" wire:model.live="dia" max="{{ today()->format('Y-m-d') }}">
+        </div>
     </div>
 
-    <section aria-labelledby="titulo-notas-hoy" class="mb-8">
-        <h2 id="titulo-notas-hoy">Notas cargadas hoy</h2>
-        @if ($notas->isEmpty())
-            <p>Hoy no se cargaron notas{{ $cursoId !== '' ? ' en este curso' : '' }}.</p>
-        @else
-            <table class="tabla-apilada">
-                <caption class="sr-only">Notas cargadas hoy</caption>
-                <thead><tr><th>Alumno</th><th>Curso y materia</th><th>Nota</th><th>Cargó</th><th><span class="sr-only">Acciones</span></th></tr></thead>
-                <tbody>
-                    @foreach ($notas as $ev)
-                        @php $im = $ev->inscripcionMateria; @endphp
-                        <tr wire:key="nota-{{ $ev->id }}">
-                            <td>{{ $im->inscripcion->alumno->nombreCompleto() }}</td>
-                            <td data-etiqueta="Curso y materia">{{ $im->inscripcion->curso->planEstudio->nombre }} · {{ $im->materia->nombre }}</td>
-                            <td data-etiqueta="Nota">{{ $tipos[$ev->tipo] ?? $ev->tipo }}: <strong>{{ rtrim(rtrim(number_format((float) $ev->nota, 2, ',', '.'), '0'), ',') }}</strong> · {{ $ev->fecha->format('d/m/Y') }}</td>
-                            <td data-etiqueta="Cargó">{{ $ev->cargadaPor?->nombreCompleto() ?? '—' }} · {{ $ev->created_at->format('H:i') }}</td>
-                            <td><button type="button" wire:click="corregirNota({{ $ev->id }})">Corregir<span class="sr-only"> la nota de {{ $im->inscripcion->alumno->nombreCompleto() }}</span></button></td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        @endif
-    </section>
+    @if ($faltaFiltrar)
+        <p role="status" class="rounded-lg border border-borde bg-primario-claro px-4 py-3">Elegí un curso, buscá un alumno o poné una fecha para ver lo cargado en días anteriores.</p>
+    @else
+        <section aria-labelledby="titulo-notas" class="mb-8">
+            <h2 id="titulo-notas">Notas</h2>
+            @if ($notas->isEmpty())
+                <p>{{ $ver === 'hoy' ? 'Hoy no se cargaron notas' : 'No hay notas' }}{{ $cursoId !== '' || $buscar !== '' || $dia !== '' ? ' con esos filtros' : '' }}.</p>
+            @else
+                <table class="tabla-apilada">
+                    <caption class="sr-only">Notas</caption>
+                    <thead><tr><th>Alumno</th><th>Curso y materia</th><th>Nota</th><th>Cargó</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+                    <tbody>
+                        @foreach ($notas as $ev)
+                            @php $im = $ev->inscripcionMateria; @endphp
+                            <tr wire:key="nota-{{ $ev->id }}">
+                                <td>{{ $im->inscripcion->alumno->nombreCompleto() }}</td>
+                                <td data-etiqueta="Curso y materia">{{ $im->inscripcion->curso->planEstudio->nombre }} · {{ $im->materia->nombre }}</td>
+                                <td data-etiqueta="Nota">{{ $tipos[$ev->tipo] ?? $ev->tipo }}: <strong>{{ rtrim(rtrim(number_format((float) $ev->nota, 2, ',', '.'), '0'), ',') }}</strong> · {{ $ev->fecha->format('d/m/Y') }}</td>
+                                <td data-etiqueta="Cargó">{{ $ev->cargadaPor?->nombreCompleto() ?? '—' }} · {{ $ev->created_at?->format($ver === 'hoy' ? 'H:i' : 'd/m/Y') ?? '—' }}</td>
+                                <td><button type="button" wire:click="corregirNota({{ $ev->id }})">Corregir<span class="sr-only"> la nota de {{ $im->inscripcion->alumno->nombreCompleto() }}</span></button></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                @include('livewire.admin.correcciones.paginas', ['lista' => $notas, 'pagina' => 'notas'])
+            @endif
+        </section>
 
-    <section aria-labelledby="titulo-asistencias-hoy">
-        <h2 id="titulo-asistencias-hoy">Asistencias cargadas hoy</h2>
-        @if ($asistencias->isEmpty())
-            <p>Hoy no se cargaron asistencias{{ $cursoId !== '' ? ' en este curso' : '' }}.</p>
-        @else
-            <table class="tabla-apilada">
-                <caption class="sr-only">Asistencias cargadas hoy</caption>
-                <thead><tr><th>Alumno</th><th>Curso y materia</th><th>Clase</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
-                <tbody>
-                    @foreach ($asistencias as $a)
-                        <tr wire:key="asis-{{ $a->id }}">
-                            <td>{{ $a->inscripcion->alumno->nombreCompleto() }}</td>
-                            <td data-etiqueta="Curso y materia">{{ $a->inscripcion->curso->planEstudio->nombre }} · {{ $a->clase->cursoProfesor->materia->nombre }}</td>
-                            <td data-etiqueta="Clase">{{ $a->clase->fecha->format('d/m/Y') }}</td>
-                            <td data-etiqueta="Estado"><strong>{{ $estados[$a->estado] ?? $a->estado }}</strong></td>
-                            <td><button type="button" wire:click="corregirAsistencia({{ $a->id }})">Corregir<span class="sr-only"> la asistencia de {{ $a->inscripcion->alumno->nombreCompleto() }}</span></button></td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+        <section aria-labelledby="titulo-asistencias" class="mb-8">
+            <h2 id="titulo-asistencias">Asistencias</h2>
+            @if ($asistencias->isEmpty())
+                <p>{{ $ver === 'hoy' ? 'Hoy no se cargaron asistencias' : 'No hay asistencias' }}{{ $cursoId !== '' || $buscar !== '' || $dia !== '' ? ' con esos filtros' : '' }}.</p>
+            @else
+                <table class="tabla-apilada">
+                    <caption class="sr-only">Asistencias</caption>
+                    <thead><tr><th>Alumno</th><th>Curso y materia</th><th>Clase</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+                    <tbody>
+                        @foreach ($asistencias as $a)
+                            <tr wire:key="asis-{{ $a->id }}">
+                                <td>{{ $a->inscripcion->alumno->nombreCompleto() }}</td>
+                                <td data-etiqueta="Curso y materia">{{ $a->inscripcion->curso->planEstudio->nombre }} · {{ $a->clase->cursoProfesor->materia->nombre }}</td>
+                                <td data-etiqueta="Clase">{{ $a->clase->fecha->format('d/m/Y') }}</td>
+                                <td data-etiqueta="Estado"><strong>{{ $estados[$a->estado] ?? $a->estado }}</strong></td>
+                                <td><button type="button" wire:click="corregirAsistencia({{ $a->id }})">Corregir<span class="sr-only"> la asistencia de {{ $a->inscripcion->alumno->nombreCompleto() }}</span></button></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                @include('livewire.admin.correcciones.paginas', ['lista' => $asistencias, 'pagina' => 'asistencias'])
+            @endif
+        </section>
+
+        {{-- Una clase no es de un alumno: al buscar uno no se muestran --}}
+        @if (trim($buscar) === '')
+            <section aria-labelledby="titulo-clases">
+                <h2 id="titulo-clases">Clases</h2>
+                @if ($clases->isEmpty())
+                    <p>{{ $ver === 'hoy' ? 'Hoy no se cargaron clases' : 'No hay clases' }}{{ $cursoId !== '' || $dia !== '' ? ' con esos filtros' : '' }}.</p>
+                @else
+                    <table class="tabla-apilada">
+                        <caption class="sr-only">Clases</caption>
+                        <thead><tr><th>Fecha</th><th>Curso y materia</th><th>Profesor</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+                        <tbody>
+                            @foreach ($clases as $c)
+                                <tr wire:key="clase-{{ $c->id }}">
+                                    <td>{{ $c->fecha->format('d/m/Y') }}</td>
+                                    <td data-etiqueta="Curso y materia">{{ $c->cursoProfesor->curso->planEstudio->nombre }} · {{ $c->cursoProfesor->materia->nombre }}</td>
+                                    <td data-etiqueta="Profesor">{{ $c->cursoProfesor->profesor?->nombreCompleto() ?? '—' }}</td>
+                                    <td data-etiqueta="Estado"><strong>{{ $estadosClase[$c->estado] ?? $c->estado }}</strong>@if ($c->tema) · {{ $c->tema }}@endif</td>
+                                    <td><button type="button" wire:click="corregirClase({{ $c->id }})">Corregir<span class="sr-only"> la clase del {{ $c->fecha->format('d/m/Y') }}</span></button></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    @include('livewire.admin.correcciones.paginas', ['lista' => $clases, 'pagina' => 'clases'])
+                @endif
+            </section>
         @endif
-    </section>
+    @endif
 
     @if ($corrigiendo)
-        <x-ventana id="titulo-correccion" :titulo="$corrigiendo === 'nota' ? 'Corregir nota' : 'Corregir asistencia'" cerrar="cerrar">
+        <x-ventana id="titulo-correccion" :titulo="'Corregir '.$corrigiendo" cerrar="cerrar">
             <form wire:submit="guardar">
                 @error('correccion') <p role="alert">{{ $message }}</p> @enderror
 
@@ -81,23 +131,56 @@
                         <input id="nota" type="text" inputmode="decimal" wire:model="nota">
                         @error('nota') <p role="alert">{{ $message }}</p> @enderror
                     </div>
+                    @error('inscripcion_materia_id') <p role="alert">{{ $message }}</p> @enderror
+                @endif
+
+                @if ($corrigiendo !== 'asistencia')
                     <div>
                         <label for="fecha">Fecha *</label>
                         <input id="fecha" type="date" wire:model="fecha" max="{{ today()->format('Y-m-d') }}">
                         @error('fecha') <p role="alert">{{ $message }}</p> @enderror
                     </div>
-                    @error('inscripcion_materia_id') <p role="alert">{{ $message }}</p> @enderror
-                @else
+                @endif
+
+                @if ($corrigiendo === 'clase')
+                    <div>
+                        <label for="tema">Tema (opcional)</label>
+                        <input id="tema" type="text" wire:model="tema" maxlength="200">
+                        @error('tema') <p role="alert">{{ $message }}</p> @enderror
+                    </div>
+                @endif
+
+                @if ($corrigiendo !== 'nota')
                     <fieldset>
                         <legend>Estado</legend>
-                        @foreach ($estados as $valor => $texto)
+                        @foreach ($corrigiendo === 'clase' ? $estadosClase : $estados as $valor => $texto)
                             <label class="font-normal"><input type="radio" name="estado" value="{{ $valor }}" wire:model="estado"> {{ $texto }}</label>
                         @endforeach
                         @error('estado') <p role="alert">{{ $message }}</p> @enderror
                     </fieldset>
+                    @if ($corrigiendo === 'clase')
+                        <p class="text-sm text-texto-suave">Una clase suspendida no cuenta para el porcentaje. La asistencia que ya estaba cargada no se borra.</p>
+                    @endif
                 @endif
 
-                <div class="flex gap-2">
+                @if ($cerrado)
+                    <fieldset class="mt-3 rounded-lg border border-borde bg-primario-claro px-3 py-2">
+                        <legend class="px-1 font-semibold">Autorización de la dirección</legend>
+                        <p class="text-sm">Se cargó otro día. Estos dos datos quedan en la auditoría.</p>
+                        <div>
+                            <label for="autorizo">Quién autorizó *</label>
+                            <input id="autorizo" type="text" wire:model="autorizo" maxlength="150" placeholder="Nombre, apellido y cargo">
+                            @error('autorizo') <p role="alert">{{ $message }}</p> @enderror
+                        </div>
+                        <div>
+                            <label for="motivo">Motivo *</label>
+                            <textarea id="motivo" wire:model="motivo" rows="2" maxlength="500" placeholder="Ej.: el profesor cargó la nota de otro alumno"></textarea>
+                            @error('motivo') <p role="alert">{{ $message }}</p> @enderror
+                        </div>
+                    </fieldset>
+                @endif
+
+                <div class="mt-4 flex gap-2">
                     <button type="submit" wire:loading.attr="disabled" wire:target="guardar">
                         <span wire:loading.remove wire:target="guardar">Guardar corrección</span>
                         <span wire:loading wire:target="guardar">Guardando…</span>

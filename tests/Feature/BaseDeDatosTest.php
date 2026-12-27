@@ -29,8 +29,9 @@ class BaseDeDatosTest extends TestCase
         $tablas = $this->contar("SELECT COUNT(*) FROM information_schema.TABLES
             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME <> 'migrations'");
         $this->assertSame(34, $tablas, 'tablas');
-        // + 4 triggers y 1 procedimiento de la #177 (exigir_correccion en evaluaciones y asistencias)
-        $this->assertSame(39 + 4, $this->contar('SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()'), 'triggers');
+        // 39 del modelo y sus ajustes + 54 de solo lectura del Auditor en 18 tablas de catálogo (#147)
+        // + 7 de las correcciones (#177): 6 de exigir_correccion en notas, asistencias y clases, y trg_clase_au
+        $this->assertSame(39 + 54 + 7, $this->contar('SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()'), 'triggers');
         $this->assertSame(2 + 1, $this->contar("SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = 'PROCEDURE'"), 'procedimientos');
         $this->assertSame(7, $this->contar('SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE()'), 'vistas');
     }

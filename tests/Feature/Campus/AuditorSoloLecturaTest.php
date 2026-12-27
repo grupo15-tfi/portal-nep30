@@ -123,4 +123,103 @@ class AuditorSoloLecturaTest extends TestCase
 
         $this->assertTrue($nuevo->fresh()->hasRole('alumno'));
     }
+
+    // ── #147: también en las tablas de catálogo ────────────
+
+    /** Las tablas de catálogo que protege la migración de la #147 */
+    private function tablasDeCatalogo(): array
+    {
+        return (require database_path('migrations/2026_12_20_000001_auditor_solo_lectura_en_catalogo.php'))::TABLAS;
+    }
+
+    public function test_cada_tabla_de_catalogo_tiene_sus_tres_triggers_de_solo_lectura(): void
+    {
+        foreach ($this->tablasDeCatalogo() as $tabla) {
+            $eventos = collect(DB::select(
+                "SELECT EVENT_MANIPULATION AS e FROM information_schema.TRIGGERS
+                 WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = ? AND TRIGGER_NAME LIKE 'trg\_ro\_%'
+                   AND ACTION_TIMING = 'BEFORE' AND ACTION_STATEMENT LIKE '%exigir_escritura%'",
+                [$tabla]
+            ))->pluck('e')->sort()->values()->all();
+
+            $this->assertSame(['DELETE', 'INSERT', 'UPDATE'], $eventos, "tabla {$tabla}");
+        }
+    }
+
+    public function test_el_auditor_no_crea_ni_cambia_ni_borra_en_el_catalogo(): void
+    {
+        $sede = DB::table('sedes')->first();
+        $noticia = DB::table('noticias')->first();
+        $curso = DB::table('cursos')->first();
+        $admin = $this->usuario('admin@nep30.test')->id;   // antes de ponerse en el lugar del auditor
+        $this->comoUsuario($this->usuario('auditor@nep30.test')->id);
+
+        // Crear
+        $this->assertSoloLectura(fn () => DB::table('sedes')->insert([
+            'nombre' => 'Sede del auditor', 'tipo' => 'anexo', 'localidad' => 'Formosa',
+            'latitud' => -26.18, 'longitud' => -58.17, 'activo' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]));
+        $this->assertSoloLectura(fn () => DB::table('eventos')->insert([
+            'titulo' => 'Evento del auditor', 'tipo' => 'institucional', 'fecha_inicio' => today(),
+            'publico' => true, 'creado_por' => $admin, 'created_at' => now(), 'updated_at' => now(),
+        ]));
+
+        // Cambiar
+        $this->assertSoloLectura(fn () => DB::table('sedes')->where('id', $sede->id)->update(['nombre' => 'Cambiada por el auditor']));
+        $this->assertSoloLectura(fn () => DB::table('noticias')->where('id', $noticia->id)->update(['titulo' => 'Cambiada por el auditor']));
+        $this->assertSoloLectura(fn () => DB::table('cursos')->where('id', $curso->id)->update(['cupo' => 1]));
+
+        // Borrar
+        $this->assertSoloLectura(fn () => DB::table('noticias')->where('id', $noticia->id)->delete());
+
+        $this->comoUsuario(null);
+        $this->assertDatabaseMissing('sedes', ['nombre' => 'Sede del auditor']);
+        $this->assertDatabaseMissing('eventos', ['titulo' => 'Evento del auditor']);
+        $this->assertDatabaseHas('sedes', ['id' => $sede->id, 'nombre' => $sede->nombre]);
+        $this->assertDatabaseHas('noticias', ['id' => $noticia->id, 'titulo' => $noticia->titulo]);
+        $this->assertDatabaseHas('cursos', ['id' => $curso->id, 'cupo' => $curso->cupo]);
+    }
+
+    public function test_el_auditor_no_toca_ninguna_tabla_de_catalogo(): void
+    {
+        $this->comoUsuario($this->usuario('auditor@nep30.test')->id);
+
+        // Un borrado de una fila que no existe no dispara triggers; se borra una real con su clave
+        foreach ($this->tablasDeCatalogo() as $tabla) {
+            $fila = DB::table($tabla)->first();
+            if ($fila === null) {
+                continue;   // sin datos de prueba: lo cubre el test de los triggers
+            }
+            // Por la clave si tiene id; las tablas intermedias (sin id) por todas sus columnas, que son claves
+            $donde = property_exists($fila, 'id') ? ['id' => $fila->id] : (array) $fila;
+            $this->assertSoloLectura(fn () => DB::table($tabla)->where($donde)->delete());
+        }
+    }
+
+    public function test_administrador_y_profesor_siguen_escribiendo_en_el_catalogo(): void
+    {
+        $sede = DB::table('sedes')->value('id');
+        $noticia = DB::table('noticias')->value('id');
+
+        $this->comoUsuario($this->usuario('admin@nep30.test')->id);
+        DB::table('sedes')->where('id', $sede)->update(['telefono' => '370 4000000']);
+        DB::table('noticias')->where('id', $noticia)->update(['titulo' => 'Cambiada por el administrador']);
+
+        $this->comoUsuario($this->usuario('profesor@nep30.test')->id);
+        $tarea = DB::table('tareas')->value('id');
+        DB::table('tareas')->where('id', $tarea)->update(['titulo' => 'Cambiada por la profesora']);
+
+        $this->assertDatabaseHas('sedes', ['id' => $sede, 'telefono' => '370 4000000']);
+        $this->assertDatabaseHas('noticias', ['id' => $noticia, 'titulo' => 'Cambiada por el administrador']);
+        $this->assertDatabaseHas('tareas', ['id' => $tarea, 'titulo' => 'Cambiada por la profesora']);
+    }
+
+    public function test_sin_usuario_logueado_se_escribe_en_el_catalogo(): void
+    {
+        $this->comoUsuario(null);
+
+        DB::table('sedes')->where('id', DB::table('sedes')->value('id'))->update(['telefono' => '370 4111111']);
+
+        $this->assertDatabaseHas('sedes', ['telefono' => '370 4111111']);
+    }
 }

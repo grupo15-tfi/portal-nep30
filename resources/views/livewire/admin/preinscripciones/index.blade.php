@@ -66,7 +66,7 @@
                                 <button type="button" wire:click="ver({{ $p->id }})">Ver</button>
                                 @if (in_array($p->estado, ['pendiente', 'en_espera']))
                                     <button type="button" wire:click="aprobar({{ $p->id }})"
-                                            wire:confirm="¿Aprobar la preinscripción de {{ $p->apellido }}, {{ $p->nombre }}? Se le envía un correo.">Aprobar</button>
+                                            wire:confirm="¿Aprobar la preinscripción de {{ $p->apellido }}, {{ $p->nombre }}?{{ $correoActivo ? ' Se le envía un correo.' : '' }}">Aprobar</button>
                                     <button type="button" wire:click="abrirRechazo({{ $p->id }})">Rechazar</button>
                                 @endif
                                 {{-- #107: primero se registra la documentación en papel; recién ahí aparece «Dar de alta» --}}
@@ -176,7 +176,7 @@
     @if ($aRechazar)
         <x-ventana titulo="Rechazar la preinscripción de {{ $aRechazar->apellido }}, {{ $aRechazar->nombre }}" id="titulo-rechazo">
             <form wire:submit="rechazar">
-                <label for="motivo">Motivo (le llega por correo al aspirante)</label>
+                <label for="motivo">Motivo{{ $correoActivo ? ' (le llega por correo al aspirante)' : ' (avisale por teléfono: el envío de correos está desactivado)' }}</label>
                 <textarea id="motivo" wire:model="motivo" rows="3" maxlength="500"
                           aria-describedby="error-motivo"></textarea>
                 @error('motivo') <p id="error-motivo" class="text-error">{{ $message }}</p> @enderror

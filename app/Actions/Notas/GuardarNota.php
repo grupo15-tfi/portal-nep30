@@ -12,20 +12,21 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HU11 (#89): cargar o corregir una nota. #177: corregir es solo del administrador, el mismo día.
- * Contrato (#84): ejecutar(array $datos, ?Evaluacion $evaluacion = null): Evaluacion
+ * HU11 (#89): cargar o corregir una nota. #177: corregir es solo del administrador.
+ * Contrato (#84): ejecutar(array $datos, ?Evaluacion $evaluacion = null, ?array $autorizacion = null): Evaluacion
  *   $datos: inscripcion_materia_id, tipo, nota, fecha
+ *   $autorizacion: ['autorizo' => …, 'motivo' => …], solo para corregir una nota cargada otro día
  *   Errores: ValidationException con esas mismas claves.
  * Al cargar, cargada_por = usuario autenticado. Al corregir no se cambia ni el alumno ni la materia,
  * y la base guarda el valor anterior y el nuevo en la auditoría (trg_eval_au).
  */
 class GuardarNota
 {
-    public static function ejecutar(array $datos, ?Evaluacion $evaluacion = null): Evaluacion
+    public static function ejecutar(array $datos, ?Evaluacion $evaluacion = null, ?array $autorizacion = null): Evaluacion
     {
-        // #177: una nota cargada solo la corrige el administrador, y solo el mismo día de la carga
+        // #177: una nota cargada solo la corrige el administrador; si es de otro día, con autorización
         if ($evaluacion) {
-            VentanaDeCorreccion::controlar($evaluacion);
+            $autorizacion = VentanaDeCorreccion::controlar($evaluacion, $autorizacion);
         }
 
         $validos = Validator::make($datos, [
@@ -59,7 +60,7 @@ class GuardarNota
 
         try {
             if ($evaluacion) {
-                $evaluacion->update($validos);
+                VentanaDeCorreccion::aplicar($autorizacion, fn () => $evaluacion->update($validos));
 
                 return $evaluacion;
             }
@@ -80,10 +81,6 @@ class GuardarNota
         // uq_evaluacion: misma materia, tipo y fecha
         if ($codigo === 1062) {
             return ['fecha' => 'Ya hay una nota de ese tipo en esa fecha para este alumno.'];
-        }
-
-        if ($estado === '45000' && (str_contains($texto, 'corrige la administración') || str_contains($texto, 'está cerrado'))) {
-            return ['correccion' => $texto];   // #177: lo frenó exigir_correccion()
         }
 
         if ($estado === '45000') {

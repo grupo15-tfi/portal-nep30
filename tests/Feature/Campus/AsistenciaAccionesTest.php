@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Campus;
 
+use App\Actions\Asistencia\CorregirClase;
 use App\Actions\Asistencia\GuardarClase;
 use App\Actions\Asistencia\TomarAsistencia;
 use App\Models\Clase;
@@ -104,11 +105,13 @@ class AsistenciaAccionesTest extends TestCase
         $this->assertArrayHasKey('fecha', $this->errores(fn () => GuardarClase::ejecutar($this->corte(), $sinHora)));
     }
 
-    public function test_editar_una_clase_y_marcarla_suspendida(): void
+    public function test_la_administracion_corrige_una_clase_y_la_marca_suspendida(): void
     {
         $clase = GuardarClase::ejecutar($this->corte(), $this->datos());
 
-        GuardarClase::ejecutar($this->corte(), $this->datos(['tema' => 'Feriado puente', 'estado' => 'suspendida']), $clase);
+        // #177: el profesor solo la carga
+        $this->actingAs(User::where('email', 'admin@nep30.test')->firstOrFail());
+        CorregirClase::ejecutar($clase, $this->datos(['tema' => 'Feriado puente', 'estado' => 'suspendida']));
 
         $this->assertSame('suspendida', $clase->fresh()->estado);
         $this->assertSame('Feriado puente', $clase->fresh()->tema);
@@ -205,7 +208,8 @@ class AsistenciaAccionesTest extends TestCase
             ->where(['inscripcion_id' => $alumna->id, 'materia_id' => $this->corte()->materia_id])->first();
         $this->assertSame(2, (int) $porcentaje()->clases_dictadas);   // 1 presente + 1 ausente = 50 %
 
-        GuardarClase::ejecutar($this->corte(), $this->datos(['estado' => 'suspendida']), $clase);
+        $this->actingAs(User::where('email', 'admin@nep30.test')->firstOrFail());
+        CorregirClase::ejecutar($clase, $this->datos(['estado' => 'suspendida']));
         $this->assertSame(1, (int) $porcentaje()->clases_dictadas);   // vuelve a 100 %
         $this->assertEquals(100, $porcentaje()->porcentaje);
     }

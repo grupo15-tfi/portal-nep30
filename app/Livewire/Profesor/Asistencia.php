@@ -13,8 +13,8 @@ use Livewire\Component;
 
 /**
  * HU13 (#94): el profesor toma asistencia en una de sus materias.
- * Clase de hoy con todos «presente» por defecto (solo se tocan las excepciones), ver y corregir
- * clases anteriores, marcar una clase suspendida (no cuenta para el porcentaje).
+ * Clase de hoy con todos «presente» por defecto (solo se tocan las excepciones), ver
+ * clases anteriores (#177: no las corrige; solo carga a los alumnos sin registro), marcar una clase suspendida (no cuenta para el porcentaje).
  * Guarda con GuardarClase y TomarAsistencia (#92); porcentajes con AsistenciaDelAlumno::delCurso (#93).
  */
 class Asistencia extends Component
@@ -44,7 +44,10 @@ class Asistencia extends Component
     /** #177: una clase ya cargada se abre solo para ver; el profesor no corrige */
     public bool $soloVer = false;
 
-    public const NO_CORRIGE = 'Esta asistencia ya está cargada. El profesor no la corrige: si hay un error, avisale a la administración el mismo día, que es quien la corrige.';
+    /** #177: alumnos sin registro en una clase ya cargada (por ejemplo, se inscribieron después) */
+    public array $sinRegistro = [];
+
+    public const NO_CORRIGE = 'Esta asistencia ya está cargada. El profesor no la corrige: si hay un error, avisale a la administración, si podés el mismo día. Después hace falta la autorización de la dirección.';
 
     public function mount(CursoProfesor $cursoProfesor): void
     {
@@ -86,15 +89,16 @@ class Asistencia extends Component
         $this->tema    = (string) $clase->tema;
         $this->suspendida = $clase->estado === 'suspendida';
         $tomadas       = $clase->asistencias->pluck('estado', 'inscripcion_id');
-        // Un alumno que se sumó después de la clase aparece como presente hasta que se corrija
-        $this->estados = $this->alumnos()->mapWithKeys(fn ($i) => [$i->id => $tomadas[$i->id] ?? 'presente'])->all();
+        // Un alumno sin registro queda sin marcar: no se supone que estuvo presente
+        $this->estados = $this->alumnos()->mapWithKeys(fn ($i) => [$i->id => $tomadas[$i->id] ?? ''])->all();
+        $this->sinRegistro = $this->suspendida ? [] : array_keys($this->estados, '', true);
         $this->soloVer = true;
         $this->ventanaAbierta = true;
     }
 
     public function cerrar(): void
     {
-        $this->reset(['ventanaAbierta', 'claseId', 'fecha', 'tema', 'suspendida', 'estados', 'soloVer']);
+        $this->reset(['ventanaAbierta', 'claseId', 'fecha', 'tema', 'suspendida', 'estados', 'soloVer', 'sinRegistro']);
         $this->resetErrorBag();
     }
 
@@ -102,25 +106,24 @@ class Asistencia extends Component
     public function todos(string $estado): void
     {
         if (isset(self::ESTADOS[$estado])) {
-            $this->estados = array_fill_keys(array_keys($this->estados), $estado);
+            // En una clase ya cargada, solo a los que no tienen registro
+            $this->estados = array_fill_keys($this->claseId ? $this->sinRegistro : array_keys($this->estados), $estado) + $this->estados;
         }
     }
 
     public function guardar(): void
     {
-        // #177: una clase ya cargada no se vuelve a guardar desde acá
         if ($this->claseId) {
-            $this->addError('clase', self::NO_CORRIGE);
+            $this->guardarLosQueFaltan();
 
             return;
         }
-        $existente = null;
 
         $clase = GuardarClase::ejecutar($this->cursoProfesor, [
             'fecha'  => $this->fecha,
             'tema'   => trim($this->tema) === '' ? null : trim($this->tema),
             'estado' => $this->suspendida ? 'suspendida' : 'dictada',
-        ], $existente);
+        ]);
 
         // Solo las inscripciones de este curso: lo que venga de más en el formulario se descarta
         $validos = $this->alumnos()->pluck('id')->all();
@@ -134,9 +137,34 @@ class Asistencia extends Component
         $aus = collect($estados)->filter(fn ($e) => $e === 'ausente')->count();
         $this->aviso = $clase->estado === 'suspendida'
             ? "La clase del {$dia} quedó como suspendida: no cuenta para el porcentaje."
-            : ($existente ? "Se corrigió la asistencia del {$dia}." : "Se guardó la asistencia del {$dia}: "
-                .($aus === 1 ? '1 ausente.' : "{$aus} ausentes."));
+            : "Se guardó la asistencia del {$dia}: ".($aus === 1 ? '1 ausente.' : "{$aus} ausentes.");
 
+        $this->cerrar();
+    }
+
+    /** #177: en una clase ya cargada solo se agregan los alumnos sin registro; los demás no se tocan */
+    private function guardarLosQueFaltan(): void
+    {
+        $clase = $this->clases()->findOrFail($this->claseId);
+        $faltan = $this->alumnos()->pluck('id')->diff($clase->asistencias()->pluck('inscripcion_id'));
+
+        if ($faltan->isEmpty() || $clase->estado === 'suspendida') {
+            $this->addError('clase', self::NO_CORRIGE);
+
+            return;
+        }
+
+        $estados = array_filter(array_intersect_key($this->estados, $faltan->flip()->all()), fn ($e) => $e !== '');
+        if ($estados === []) {
+            $this->addError('clase', 'Marcá la asistencia de al menos un alumno sin registro.');
+
+            return;
+        }
+
+        TomarAsistencia::ejecutar($clase, $estados);
+
+        $cuantos = count($estados);
+        $this->aviso = 'Se cargó la asistencia de '.($cuantos === 1 ? '1 alumno' : "{$cuantos} alumnos")." que no tenía registro el {$clase->fecha->format('d/m/Y')}.";
         $this->cerrar();
     }
 

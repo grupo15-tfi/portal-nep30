@@ -2,11 +2,16 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Actions\Preinscripciones\Preinscribir;
+use App\Events\PreinscripcionRecibida;
 use App\Livewire\Admin\Cursos\Index as Cursos;
 use App\Livewire\Admin\Periodos\Index;
 use App\Models\PeriodoLectivo;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -192,5 +197,94 @@ class PeriodosTest extends TestCase
 
         $this->assertDatabaseHas('periodos_lectivos', ['id' => $periodo->id]);
         $this->assertSame($cursos, $periodo->cursos()->count());
+    }
+
+    // ---------- #191: cerrar un período saca sus cursos del sitio, y se avisa ----------
+
+    private function periodo2026(): PeriodoLectivo
+    {
+        return PeriodoLectivo::where('anio', 2026)->whereNull('cuatrimestre')->firstOrFail();
+    }
+
+    /** Datos válidos de un aspirante para un curso del período */
+    private function preinscripcion(int $cursoId): array
+    {
+        return [
+            'curso_id' => $cursoId, 'dni' => '40123456', 'apellido' => 'Prueba', 'nombre' => 'Aspirante',
+            'fecha_nacimiento' => '2000-04-15', 'email' => 'nuevo@nep30.test', 'telefono' => '3704 222222',
+            'acepta_privacidad' => true,
+        ];
+    }
+
+    public function test_la_pantalla_explica_que_cerrar_saca_los_cursos_del_sitio(): void
+    {
+        $periodo = $this->periodo2026();
+
+        Livewire::actingAs($this->admin())->test(Index::class)
+            ->assertSee('dejan de mostrarse en la oferta del sitio')
+            ->assertSee('no reciben más preinscripciones')
+            ->assertSeeHtml('cerrar el período 2026? Sus ' . $periodo->cursos()->count() . ' cursos dejan de mostrarse');
+    }
+
+    public function test_el_aviso_al_cerrar_y_al_reabrir_menciona_la_oferta_y_las_preinscripciones(): void
+    {
+        $periodo = $this->periodo2026();
+        $componente = Livewire::actingAs($this->admin())->test(Index::class);
+
+        $componente->call('cambiarEstado', $periodo->id)->assertSee(Index::AVISO_CERRADO);
+        $this->assertStringContainsString('oferta del sitio', Index::AVISO_CERRADO);
+        $this->assertStringContainsString('preinscripciones', Index::AVISO_CERRADO);
+
+        $componente->call('cambiarEstado', $periodo->id)->assertSee(Index::AVISO_REABIERTO);
+    }
+
+    public function test_cerrar_desde_el_formulario_da_el_mismo_aviso(): void
+    {
+        $periodo = $this->periodo2026();
+
+        Livewire::actingAs($this->admin())->test(Index::class)
+            ->call('editar', $periodo->id)
+            ->set('estado', 'cerrado')
+            ->call('guardar')
+            ->assertHasNoErrors()
+            ->assertSee(Index::AVISO_CERRADO);
+    }
+
+    public function test_la_lista_de_cursos_marca_los_de_un_periodo_cerrado(): void
+    {
+        $periodo = $this->periodo2026();
+
+        Livewire::actingAs($this->admin())->test(Cursos::class)->assertDontSee('(cerrado)');
+
+        $periodo->update(['estado' => 'cerrado']);
+
+        Livewire::actingAs($this->admin())->test(Cursos::class)->assertSeeInOrder(['2026', '(cerrado)']); // Livewire mete comentarios entre el año y la marca
+    }
+
+    public function test_cerrar_saca_los_cursos_de_la_oferta_y_bloquea_la_preinscripcion_y_reabrir_los_devuelve(): void
+    {
+        Event::fake([PreinscripcionRecibida::class]);
+        $periodo = $this->periodo2026();
+        $oferta = DB::table('v_oferta_publica')->first(); // un curso que hoy está en el sitio
+        $curso = (object) ['id' => $oferta->curso_id, 'plan' => $oferta->plan];
+        $componente = Livewire::actingAs($this->admin())->test(Index::class);
+
+        $this->get(route('oferta'))->assertOk()->assertSee($curso->plan);
+
+        $componente->call('cambiarEstado', $periodo->id);
+
+        $this->get(route('oferta'))->assertOk()->assertDontSee($curso->plan);
+        $this->get(route('preinscripcion.crear', $curso->id))->assertNotFound();
+        try {
+            Preinscribir::ejecutar($this->preinscripcion($curso->id));
+            $this->fail('Se aceptó una preinscripción a un curso de un período cerrado.');
+        } catch (ValidationException $e) {
+            $this->assertSame(['Ese curso no está disponible para preinscripción.'], $e->errors()['curso_id']);
+        }
+
+        $componente->call('cambiarEstado', $periodo->id);
+
+        $this->get(route('oferta'))->assertOk()->assertSee($curso->plan);
+        $this->get(route('preinscripcion.crear', $curso->id))->assertOk();
     }
 }

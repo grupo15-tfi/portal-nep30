@@ -72,7 +72,7 @@
                 </tbody>
             </table>
         </div>
-        <p class="text-sm text-texto-suave">Una nota cargada no se cambia desde acá: si hay un error, avisale a la administración el mismo día, que es quien la corrige.</p>
+        <p class="text-sm text-texto-suave">Una nota cargada no se cambia desde acá: si hay un error, avisale a la administración, si podés el mismo día. Después hace falta la autorización de la dirección.</p>
     @endif
 
     {{-- Cargar en la ventana emergente compartida (#73). #177: el profesor no corrige --}}

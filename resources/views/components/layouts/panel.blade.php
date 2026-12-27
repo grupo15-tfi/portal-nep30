@@ -30,7 +30,7 @@
             ['Profesores', 'admin.profesores.index'],       // HU08
             ['Preinscripciones', 'admin.preinscripciones'], // HU09
             ['Alumnos', 'admin.alumnos'],                   // HU09 (#88)
-            ['Correcciones del día', 'admin.correcciones'], // #177
+            ['Correcciones', 'admin.correcciones'],         // #177
             ['—', 'Sitio web'],
             ['Noticias', 'admin.noticias'],                 // HU10 (#75)
             ['Contenidos', 'admin.contenidos'],             // HU10 (#75)
@@ -54,7 +54,10 @@
         'auditor' => [
             ['Inicio', 'auditor.inicio'],
             ['Resumen por sede', 'auditor.sedes'],          // HU18
-            ['Auditoría', 'auditor.auditoria'],             // HU18
+            ['—', 'Auditoría'],                             // #180: sección con sus subsecciones
+            ['Registro de cambios', 'auditor.auditoria'],   // HU18
+            ['Cursos', 'auditor.cursos'],                   // #178
+            ['Asistencia y notas', 'auditor.asistencia'],   // #179
         ],
     ];
 

@@ -121,6 +121,28 @@ class AsistenciaPantallaTest extends TestCase
         $this->assertDatabaseHas('asistencias', ['clase_id' => $clase->id, 'inscripcion_id' => $dos->id, 'estado' => 'justificado']);
     }
 
+    public function test_un_alumno_sin_registro_se_ve_asi_y_se_carga_sin_tocar_a_los_demas(): void
+    {
+        $clase = Clase::where('curso_profesor_id', $this->corteYPeinado()->id)->firstOrFail();
+        $uno = $this->inscripcionDe('alumno@nep30.test');
+        $dos = $this->inscripcionDe('alumno2@nep30.test');
+        $clase->asistencias()->where('inscripcion_id', $uno->id)->delete();   // como si se hubiera inscripto después
+
+        $this->pantalla()
+            ->call('abrir', $clase->id)
+            ->assertSet("estados.{$uno->id}", '')
+            ->assertSet('sinRegistro', [$uno->id])
+            ->assertSee('Sin registro')
+            ->call('guardar')->assertHasErrors('clase')       // todavía no marcó a nadie
+            ->set("estados.{$uno->id}", 'tarde')
+            ->set("estados.{$dos->id}", 'ausente')            // este ya estaba cargado: se ignora
+            ->call('guardar')->assertHasNoErrors()
+            ->assertSee('Se cargó la asistencia de 1 alumno que no tenía registro');
+
+        $this->assertDatabaseHas('asistencias', ['clase_id' => $clase->id, 'inscripcion_id' => $uno->id, 'estado' => 'tarde']);
+        $this->assertDatabaseHas('asistencias', ['clase_id' => $clase->id, 'inscripcion_id' => $dos->id, 'estado' => 'justificado']);
+    }
+
     public function test_una_clase_suspendida_no_cuenta(): void
     {
         $this->pantalla()
