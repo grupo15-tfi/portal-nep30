@@ -67,6 +67,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON portal_nep30.`materias` TO 'nep30_app'@'
 GRANT SELECT, INSERT, UPDATE, DELETE ON portal_nep30.`model_has_permissions` TO 'nep30_app'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON portal_nep30.`model_has_roles` TO 'nep30_app'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON portal_nep30.`noticias` TO 'nep30_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON portal_nep30.`observaciones` TO 'nep30_app'@'localhost';   -- no se borran (#200)
 GRANT SELECT, INSERT, UPDATE, DELETE ON portal_nep30.`password_reset_tokens` TO 'nep30_app'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON portal_nep30.`periodos_lectivos` TO 'nep30_app'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON portal_nep30.`permissions` TO 'nep30_app'@'localhost';

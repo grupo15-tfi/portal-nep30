@@ -53,12 +53,14 @@ class InicioDelPanel
     {
         $pendientes = DB::table('preinscripciones')->where('estado', 'pendiente')->count();
         $alumnos = DB::table('inscripciones')->where('estado', 'activa')->distinct()->count('alumno_id');
+        $observaciones = DB::table('observaciones')->where('estado', 'pendiente')->count();   // #200
         $conEspera = DB::table('v_oferta_publica')->where('con_lista_espera', true)->distinct()->count('curso_id');
 
         return [
             self::tarjeta('Preinscripciones pendientes', $pendientes, $pendientes === 1 ? 'Espera tu revisión' : 'Esperan tu revisión', 'admin.preinscripciones', $pendientes > 0 ? 'aviso' : 'exito'),
             self::tarjeta('Alumnos activos', $alumnos, 'Con al menos una inscripción activa', 'admin.alumnos'),
             self::tarjeta('Cursos con lista de espera', $conEspera, $conEspera === 1 ? 'Curso sin cupo' : 'Cursos sin cupo', 'admin.cursos', $conEspera > 0 ? 'aviso' : 'exito'),
+            self::tarjeta('Observaciones pendientes', $observaciones, $observaciones === 1 ? 'Del Auditor, espera tu respuesta' : 'Del Auditor, esperan tu respuesta', 'admin.observaciones', $observaciones > 0 ? 'aviso' : 'exito'),
         ];
     }
 
