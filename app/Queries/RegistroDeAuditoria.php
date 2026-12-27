@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
  *   accion, desde, hasta (Y-m-d) · 25 por página, lo más reciente primero.
  *   Cada renglón: id, fecha, usuario («Apellido, Nombre» o «Sistema»), accion, tabla, tabla_legible,
  *   registro_id, ip, cambios (lista de campo, antes, despues; solo lo que cambió).
+ *   #205: además usuario_id, actor («Nombre Apellido» o null si no hay usuario) y los valores completos
+ *   guardados (antes, despues), que necesita FraseDeAuditoria para contar el movimiento.
  *   TABLAS (tabla → nombre legible) y ACCIONES (accion → nombre legible), para los filtros de la pantalla.
  * Solo lee: la auditoría no se puede editar ni borrar (triggers trg_auditoria_no_update y _no_delete).
  * La usa la pantalla «Auditoría» (#123), del Administrador y del Auditor.
@@ -23,18 +25,18 @@ class RegistroDeAuditoria
 
     public const TABLAS = [
         'users'                => 'Usuarios',
-        'model_has_roles'      => 'Roles de usuario',
+        'model_has_roles'      => 'Permisos de acceso',
         'preinscripciones'     => 'Preinscripciones',
         'inscripciones'        => 'Inscripciones',
-        'inscripcion_materias' => 'Módulos del inscripto',
+        'inscripcion_materias' => 'Materias de cada alumno',
         'evaluaciones'         => 'Notas',
         'asistencias'          => 'Asistencias',
     ];
 
     public const ACCIONES = [
-        'alta'          => 'Alta',
-        'modificacion'  => 'Modificación',
-        'baja'          => 'Baja',
+        'alta'          => 'Se creó',
+        'modificacion'  => 'Se cambió',
+        'baja'          => 'Se dio de baja o se borró',
         'login'         => 'Inicio de sesión',
         'login_fallido' => 'Inicio de sesión fallido',
         'descarga'      => 'Descarga',
@@ -67,12 +69,16 @@ class RegistroDeAuditoria
                 'id'            => (int) $r->id,
                 'fecha'         => Carbon::parse($r->created_at),
                 'usuario'       => $r->usuario_id === null ? 'Sistema' : $r->usuario_apellido.', '.$r->usuario_nombre,
+                'usuario_id'    => $r->usuario_id === null ? null : (int) $r->usuario_id,
+                'actor'         => $r->usuario_id === null ? null : $r->usuario_nombre.' '.$r->usuario_apellido,
                 'accion'        => $r->accion,
                 'tabla'         => $r->tabla,
                 'tabla_legible' => self::TABLAS[$r->tabla] ?? $r->tabla,
                 'registro_id'   => $r->registro_id === null ? null : (int) $r->registro_id,
                 'ip'            => $r->ip,
                 'cambios'       => self::cambios($r->valores_anteriores, $r->valores_nuevos),
+                'antes'         => self::valores($r->valores_anteriores),
+                'despues'       => self::valores($r->valores_nuevos),
             ]);
     }
 
@@ -82,14 +88,11 @@ class RegistroDeAuditoria
      */
     public static function cambios(?string $anteriores, ?string $nuevos): array
     {
-        $antes = json_decode($anteriores ?? 'null', true) ?: [];
-        $despues = json_decode($nuevos ?? 'null', true) ?: [];
+        $antes = self::valores($anteriores);
+        $despues = self::valores($nuevos);
 
         $cambios = [];
         foreach (array_unique([...array_keys($antes), ...array_keys($despues)]) as $campo) {
-            if (in_array($campo, self::OCULTOS, true)) {
-                continue;
-            }
             $a = $antes[$campo] ?? null;
             $d = $despues[$campo] ?? null;
             if ($a === null && $d === null) {
@@ -101,5 +104,11 @@ class RegistroDeAuditoria
         }
 
         return $cambios;
+    }
+
+    /** El JSON guardado como lista campo → valor, sin los campos que nunca se muestran */
+    private static function valores(?string $json): array
+    {
+        return array_diff_key(json_decode($json ?? 'null', true) ?: [], array_flip(self::OCULTOS));
     }
 }
