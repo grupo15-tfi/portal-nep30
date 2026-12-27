@@ -32,9 +32,8 @@
             <label for="filtro-hasta">Hasta</label>
             <input id="filtro-hasta" type="date" wire:model.live="hasta">
         </div>
-        @if ($this->hayFiltros())
-            <button type="button" wire:click="limpiar">Limpiar filtros</button>
-        @endif
+        {{-- #157: siempre visible, para que se sepa que existe y no se mueva la fila --}}
+        <button type="button" wire:click="limpiar" @disabled(! $this->hayFiltros())>Limpiar filtros</button>
     </div>
 
     <p class="text-sm text-texto-suave" role="status">
@@ -123,7 +122,9 @@
                 </table>
             </div>
 
-            <button type="button" wire:click="cerrar">Cerrar</button>
+            <div class="mt-4 flex justify-end">
+                <button type="button" wire:click="cerrar">Cerrar</button>
+            </div>
         </x-ventana>
     @endif
 </div>
