@@ -30,10 +30,13 @@ class NombresDeAuditoria
         $asistencias = self::asistencias($ids('asistencias'));
         $clases = self::clases($ids('clases'));
 
+        $observaciones = self::observaciones($ids('observaciones'));
+
         $datos = [];
         foreach ($filas as $f) {
             $datos[$f['id']] = match ($f['tabla']) {
                 'users', 'model_has_roles' => $usuarios[$f['registro_id']] ?? self::deLoGuardado($f),
+                'observaciones'            => $observaciones[$f['registro_id']] ?? [],
                 'preinscripciones'         => $preinscripciones[$f['registro_id']] ?? [],
                 'inscripciones'            => $inscripciones[$f['registro_id']] ?? [],
                 'inscripcion_materias'     => $cursadas[$f['registro_id']] ?? [],
@@ -67,6 +70,17 @@ class NombresDeAuditoria
     {
         return self::si($ids, fn ($ids) => DB::table('users')->whereIn('id', $ids)->get(['id', 'apellido', 'nombre'])
             ->mapWithKeys(fn ($u) => [$u->id => ['persona' => "{$u->nombre} {$u->apellido}"]])->all());
+    }
+
+    /** #200: el asunto y, si es de un curso, cuál. No se busca el detalle ni la respuesta */
+    private static function observaciones(array $ids): array
+    {
+        return self::si($ids, fn ($ids) => DB::table('observaciones as o')
+            ->leftJoin('cursos as c', 'c.id', '=', 'o.curso_id')
+            ->leftJoin('planes_estudio as pl', 'pl.id', '=', 'c.plan_id')
+            ->leftJoin('sedes as s', 's.id', '=', 'c.sede_id')
+            ->whereIn('o.id', $ids)->get(['o.id', 'o.asunto', 'pl.nombre as plan', 's.nombre as sede', 'c.turno'])
+            ->mapWithKeys(fn ($o) => [$o->id => array_filter(['asunto' => $o->asunto, 'plan' => $o->plan, 'sede' => $o->sede, 'turno' => $o->turno])])->all());
     }
 
     private static function preinscripciones(array $ids): array

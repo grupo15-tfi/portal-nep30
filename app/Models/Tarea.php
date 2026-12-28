@@ -16,6 +16,12 @@ class Tarea extends Model
             'fecha_entrega' => 'datetime',
         ];
     
+        /** Extensión del archivo de la consigna («pdf»), o null si no tiene */
+        public function tipoDeArchivo(): ?string
+        {
+            return $this->archivo_ruta ? strtolower(pathinfo($this->archivo_ruta, PATHINFO_EXTENSION)) : null;
+        }
+
         public function cursoProfesor(): BelongsTo
         {
             return $this->belongsTo(CursoProfesor::class);

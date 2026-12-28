@@ -9,7 +9,7 @@ use Illuminate\Support\Collection;
 /**
  * HU12 (#119): quién entregó y quién no, una fila por alumno activo del curso de la tarea.
  * Contrato (#117): de(Tarea $tarea): Collection. Cada fila tiene:
- *   inscripcion_id, apellido, nombre, entrega_id (null si no entregó), fecha_entrega, fuera_de_termino, devuelta.
+ *   inscripcion_id, apellido, nombre, entrega_id (null si no entregó), tipo («pdf»), fecha_entrega, fuera_de_termino, devuelta.
  * Ordenadas por apellido y nombre. La usa «Tareas» del profesor (#120).
  */
 class EntregasDeLaTarea
@@ -31,6 +31,7 @@ class EntregasDeLaTarea
                     'apellido'         => $i->alumno->apellido,
                     'nombre'           => $i->alumno->nombre,
                     'entrega_id'       => $e?->id,
+                    'tipo'             => $e?->archivo_tipo,
                     'fecha_entrega'    => $e?->fecha_entrega,
                     'fuera_de_termino' => (bool) $e?->fuera_de_termino,
                     'devuelta'         => (bool) $e?->devuelta_en,

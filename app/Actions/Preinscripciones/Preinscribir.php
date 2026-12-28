@@ -3,6 +3,7 @@
 namespace App\Actions\Preinscripciones;
 
 use App\Events\PreinscripcionRecibida;
+use App\Models\Curso;
 use App\Models\Preinscripcion;
 use App\Support\Genero;
 use Carbon\Carbon;
@@ -71,6 +72,7 @@ class Preinscribir
         ])->validate();
 
         self::controlarEdad($validos);
+        self::controlarMismaCarrera($validos);
 
         try {
             $preinscripcion = Preinscripcion::create([
@@ -88,6 +90,24 @@ class Preinscribir
         PreinscripcionRecibida::dispatch($preinscripcion);
 
         return $preinscripcion;
+    }
+
+    /**
+     * #176: no se puede tener dos trámites en la misma carrera y período. Si el que ya existe es una
+     * preinscripción abierta en este mismo curso, se mantiene el aviso de siempre (DUPLICADA).
+     */
+    private static function controlarMismaCarrera(array $validos): void
+    {
+        if (! MismaCarrera::tieneTramite($validos['dni'], Curso::findOrFail($validos['curso_id']))) {
+            return;
+        }
+
+        $mismoCurso = Preinscripcion::where('dni', $validos['dni'])
+            ->where('curso_id', $validos['curso_id'])
+            ->whereIn('estado', ['pendiente', 'en_espera'])
+            ->exists();
+
+        throw ValidationException::withMessages(['dni' => $mismoCurso ? self::DUPLICADA : MismaCarrera::MENSAJE]);
     }
 
     /** Edad mínima del plan del curso. La base también la controla; acá el mensaje sale más claro. */

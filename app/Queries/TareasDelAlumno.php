@@ -11,8 +11,8 @@ use Illuminate\Support\Collection;
 /**
  * HU12 (#119): las tareas de un alumno, una fila por tarea.
  * Contrato (#117): de(User $alumno): Collection. Cada fila tiene:
- *   tarea_id, titulo, consigna, materia, curso («Plan · Sede»), fecha_entrega, vencida, tiene_archivo
- *   y entrega (null, o id, fecha_entrega, fuera_de_termino, devolucion, devuelta_en).
+ *   tarea_id, titulo, consigna, materia, curso («Plan · Sede»), fecha_entrega, vencida, tiene_archivo,
+ *   tipo (de la consigna: «pdf» o null) y entrega (null, o id, tipo, fecha_entrega, fuera_de_termino, devolucion, devuelta_en).
  * Solo las tareas de los cursos donde el alumno tiene inscripción activa, ordenadas por fecha de entrega.
  * La usa «Tareas» del alumno (#120). Las filas son arreglos; la vista las lee con data_get().
  */
@@ -50,8 +50,10 @@ class TareasDelAlumno
                 'fecha_entrega' => $t->fecha_entrega,
                 'vencida'       => $t->fecha_entrega->isPast(),
                 'tiene_archivo' => (bool) $t->archivo_ruta,
+                'tipo'          => $t->tipoDeArchivo(),
                 'entrega'       => $e ? [
                     'id'               => $e->id,
+                    'tipo'             => $e->archivo_tipo,
                     'fecha_entrega'    => $e->fecha_entrega,
                     'fuera_de_termino' => $e->fuera_de_termino,
                     'devolucion'       => $e->devolucion,

@@ -129,8 +129,9 @@ jobs:
           ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" "bash /var/www/portal-nep30/scripts/deploy.sh"
 
   # 2) Producción: el VPS de la escuela. Espera la aprobación del environment "produccion".
+  # No depende de staging: esa VM es temporal y, si se apaga, no tiene que frenar a la escuela.
   deploy-produccion:
-    needs: [deploy-staging, tests-mariadb]
+    needs: [tests, tests-mariadb]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment: produccion

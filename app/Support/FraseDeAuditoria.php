@@ -30,7 +30,7 @@ class FraseDeAuditoria
 
     private const DATOS = ['apellido' => 'el apellido', 'nombre' => 'el nombre', 'dni' => 'el DNI', 'email' => 'el correo'];
 
-    private const ETIQUETAS = ['plan' => 'Curso', 'sede' => 'Sede', 'turno' => 'Turno', 'materia' => 'Materia', 'clase' => 'Clase'];
+    private const ETIQUETAS = ['asunto' => 'Asunto', 'plan' => 'Curso', 'sede' => 'Sede', 'turno' => 'Turno', 'materia' => 'Materia', 'clase' => 'Clase'];
 
     private string $quien;
 
@@ -67,6 +67,7 @@ class FraseDeAuditoria
         $yo = new self($fila, $datos);
 
         [$titulo, $frase] = match ($fila['tabla']) {
+            'observaciones'        => $yo->observacion(),
             'preinscripciones'     => $yo->preinscripcion(),
             'inscripciones'        => $yo->inscripcion(),
             'inscripcion_materias' => $yo->materia(),
@@ -91,6 +92,18 @@ class FraseDeAuditoria
 
     // ── Una función por tabla: devuelve [título, frase] o null si el movimiento no está previsto ──
 
+    /** #200: la observación del Auditor o la respuesta del Administrador (sin el contenido) */
+    private function observacion(): ?array
+    {
+        $asunto = "«{$this->ahora('asunto')}»";
+
+        return match (true) {
+            $this->fila['accion'] === 'alta' => ['Observación enviada', "{$this->quien} envió una observación{$this->en('plan')}: {$asunto}."],
+            $this->ahora('estado') === 'resuelta' => ['Observación respondida', "{$this->quien} respondió la observación {$asunto} y la marcó como resuelta."],
+            default => null,
+        };
+    }
+
     private function preinscripcion(): ?array
     {
         $curso = $this->en('plan');
@@ -103,6 +116,11 @@ class FraseDeAuditoria
             return $this->ahora('estado') === 'en_espera'
                 ? ['Preinscripción en lista de espera', "{$hizo} Como no había lugar, quedó en lista de espera."]
                 : ['Preinscripción nueva', $hizo];
+        }
+
+        // #199: estaba aprobada y se dejó sin efecto (no es lo mismo que rechazar una nueva)
+        if ($this->antes('estado') === 'aprobada' && $this->ahora('estado') === 'rechazada') {
+            return ['Aprobación anulada', "{$this->quien} anuló la aprobación de la preinscripción de {$this->persona}{$curso}.".$this->motivo('observacion')];
         }
 
         if ($this->cambio('estado')) {
