@@ -33,6 +33,7 @@ class TareasDelProfesor
 
         return $tareas->map(fn (Tarea $t) => [
             'tarea_id'          => $t->id,
+            'tipo'              => $t->tipoDeArchivo(),   // el de la consigna, o null si no tiene
             'titulo'            => $t->titulo,
             'materia'           => $t->cursoProfesor->materia->nombre,
             'curso'             => TareasDelAlumno::curso($t),

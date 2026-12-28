@@ -227,4 +227,79 @@ class TareasConsultaTest extends TestCase
         $this->actingAs($this->usuario('alumno@nep30.test'))->get($url)->assertNotFound();
         $this->actingAs(User::factory()->conRol('profesor')->create())->get($url)->assertForbidden();
     }
+
+    // ── Ver en el navegador (#203) ─────────────────────────
+
+    /** Una entrega ya guardada con ese tipo de archivo */
+    private function entregaDeTipo(string $tipo): Entrega
+    {
+        return EntregarTarea::ejecutar($this->tarea("TP {$tipo}"), $this->inscripcion('alumno@nep30.test'),
+            in_array($tipo, ['jpg', 'png'], true) ? UploadedFile::fake()->image("tp.{$tipo}") : UploadedFile::fake()->create("tp.{$tipo}", 20));
+    }
+
+    public function test_pdf_e_imagenes_se_ven_en_el_navegador_con_su_tipo_y_sin_guardarse(): void
+    {
+        foreach (['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png'] as $tipo => $mime) {
+            $respuesta = $this->actingAs($this->usuario('profesor@nep30.test'))
+                ->get(route('entregas.ver', $this->entregaDeTipo($tipo)))->assertOk()
+                ->assertHeader('Content-Type', $mime)
+                ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+            $this->assertStringStartsWith('inline;', $respuesta->headers->get('Content-Disposition'));
+            $this->assertStringContainsString("TP {$tipo} - Prueba Alumna Uno.{$tipo}", $respuesta->headers->get('Content-Disposition'));
+            $this->assertStringContainsString('no-store', $respuesta->headers->get('Cache-Control'));
+            $this->assertStringContainsString('private', $respuesta->headers->get('Cache-Control'));
+        }
+    }
+
+    public function test_un_docx_o_un_zip_no_se_ven_pero_se_descargan(): void
+    {
+        foreach (['docx', 'zip'] as $tipo) {
+            $entrega = $this->entregaDeTipo($tipo);
+
+            $this->actingAs($this->usuario('alumno@nep30.test'));
+            $this->get(route('entregas.ver', $entrega))->assertNotFound();
+            $this->get(route('entregas.archivo', $entrega))->assertOk()->assertDownload();
+
+            // Sin permiso no se entera ni del tipo de archivo
+            $this->actingAs($this->usuario('alumno2@nep30.test'))->get(route('entregas.ver', $entrega))->assertForbidden();
+        }
+    }
+
+    public function test_la_entrega_la_ven_los_mismos_que_la_pueden_bajar(): void
+    {
+        $url = route('entregas.ver', $this->entregaDeTipo('pdf'));
+        $otroProfesor = User::factory()->conRol('profesor')->create();
+
+        $this->get($url)->assertRedirect(route('login'));
+        $this->actingAs($this->usuario('profesor@nep30.test'))->get($url)->assertOk();
+        $this->actingAs($this->usuario('alumno@nep30.test'))->get($url)->assertOk();
+
+        foreach (['alumno2@nep30.test', 'admin@nep30.test', 'auditor@nep30.test'] as $ajeno) {
+            $this->actingAs($this->usuario($ajeno))->get($url)->assertForbidden();
+        }
+        $this->actingAs($otroProfesor)->get($url)->assertForbidden();
+    }
+
+    public function test_la_consigna_la_ven_los_mismos_que_la_pueden_bajar(): void
+    {
+        $url = route('tareas.ver', $this->tarea('Con consigna', conArchivo: true));
+
+        $this->get($url)->assertRedirect(route('login'));
+        $this->actingAs($this->usuario('profesor@nep30.test'))->get($url)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->actingAs($this->usuario('alumno@nep30.test'))->get($url)->assertOk();
+        $this->actingAs($this->usuario('admin@nep30.test'))->get($url)->assertForbidden();
+
+        $info = $this->tarea('De Informática', materia: 'Módulo 1: Ofimática', conArchivo: true);
+        $this->actingAs($this->usuario('alumno@nep30.test'))->get(route('tareas.ver', $info))->assertForbidden();
+
+        $this->inscripcion('alumno@nep30.test')->update(['estado' => 'baja', 'fecha_baja' => now()->toDateString()]);
+        $this->get($url)->assertForbidden();
+    }
+
+    public function test_ver_una_consigna_que_no_existe_da_404(): void
+    {
+        $this->actingAs($this->usuario('alumno@nep30.test'))
+            ->get(route('tareas.ver', $this->tarea('Sin consigna')))->assertNotFound();
+    }
 }
