@@ -6,10 +6,12 @@ use App\Actions\Asistencia\CorregirAsistencia;
 use App\Actions\Asistencia\CorregirClase;
 use App\Actions\Correcciones\VentanaDeCorreccion;
 use App\Actions\Notas\GuardarNota;
+use App\Actions\Notas\ReabrirModulo;
 use App\Models\Asistencia;
 use App\Models\Clase;
 use App\Models\Curso;
 use App\Models\Evaluacion;
+use App\Models\InscripcionMateria;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -43,7 +45,7 @@ class Index extends Component
 
     public ?string $aviso = null;
 
-    // Ventana de corrección: 'nota', 'asistencia' o 'clase'
+    // Ventana de corrección: 'nota', 'asistencia', 'clase' o 'modulo' (reabrirlo)
     public ?string $corrigiendo = null;
 
     public ?int $registroId = null;
@@ -70,7 +72,7 @@ class Index extends Component
     public function updated(string $propiedad): void
     {
         if (in_array($propiedad, ['ver', 'cursoId', 'buscar', 'dia'], true)) {
-            foreach (['notas', 'asistencias', 'clases'] as $pagina) {
+            foreach (['notas', 'asistencias', 'clases', 'modulos'] as $pagina) {
                 $this->resetPage($pagina);
             }
         }
@@ -104,13 +106,18 @@ class Index extends Component
         $this->estado = $clase->estado;
     }
 
-    private function abrir(string $que, Evaluacion|Asistencia|Clase $registro): void
+    public function reabrirModulo(int $id): void
+    {
+        $this->abrir('modulo', InscripcionMateria::findOrFail($id), 'updated_at');
+    }
+
+    private function abrir(string $que, Evaluacion|Asistencia|Clase|InscripcionMateria $registro, string $campo = 'created_at'): void
     {
         $this->cerrar();
         $this->aviso = null;
         $this->corrigiendo = $que;
         $this->registroId = $registro->id;
-        $this->cerrado = ! VentanaDeCorreccion::abierto($registro);
+        $this->cerrado = ! VentanaDeCorreccion::abierto($registro, $campo);
     }
 
     public function guardar(): void
@@ -143,6 +150,11 @@ class Index extends Component
             ], $autorizacion);
             $this->aviso = 'Se corrigió la clase. El cambio quedó en la auditoría.'
                 .($clase->wasChanged('estado') && $clase->estado === 'dictada' ? ' Si falta la asistencia, el profesor la puede cargar desde esa clase.' : '');
+        } elseif ($this->corrigiendo === 'modulo') {
+            $im = InscripcionMateria::findOrFail($this->registroId);
+            $this->cerrado = ! VentanaDeCorreccion::abierto($im, 'updated_at');
+            ReabrirModulo::ejecutar($im, $autorizacion);
+            $this->aviso = 'Se reabrió el módulo. El profesor ya puede cerrarlo de nuevo. El cambio quedó en la auditoría.';
         }
 
         $this->cerrar();
@@ -161,9 +173,9 @@ class Index extends Component
     }
 
     /** Filtros en común a las tres listas: según el día de la carga, lo más reciente primero */
-    private function filtrar(Builder $q): Builder
+    private function filtrar(Builder $q, string $campo = 'created_at'): Builder
     {
-        $creado = $q->getModel()->qualifyColumn('created_at');
+        $creado = $q->getModel()->qualifyColumn($campo);
 
         return $q
             ->when($this->faltaFiltrar(), fn ($q) => $q->whereRaw('1 = 0'))
@@ -214,12 +226,24 @@ class Index extends Component
             ->paginate(self::POR_PAGINA, pageName: 'clases');
     }
 
+    /** Módulos cerrados, según el día en que se cerraron. No tienen fecha de clase: con ese filtro no se muestran */
+    private function modulos()
+    {
+        return $this->filtrar(InscripcionMateria::query(), 'updated_at')
+            ->whereIn('estado', ['acreditada', 'pendiente'])
+            ->whereHas('inscripcion', fn ($i) => $this->deLaInscripcion($i))
+            ->when($this->dia !== '', fn ($q) => $q->whereRaw('1 = 0'))
+            ->with(['materia', 'inscripcion.alumno', 'inscripcion.curso.planEstudio'])
+            ->paginate(self::POR_PAGINA, pageName: 'modulos');
+    }
+
     public function render()
     {
         return view('livewire.admin.correcciones.index', [
             'notas'         => $this->notas(),
             'asistencias'   => $this->asistencias(),
             'clases'        => $this->clases(),
+            'modulos'       => $this->modulos(),
             'faltaFiltrar'  => $this->faltaFiltrar(),
             'cursos'        => Curso::with(['planEstudio', 'sede'])->where('estado', 'activo')->get()
                 ->mapWithKeys(fn (Curso $c) => [$c->id => $c->planEstudio->nombre.' · '.$c->sede->nombre.' · '.ucfirst($c->turno)])

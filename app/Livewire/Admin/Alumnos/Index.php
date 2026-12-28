@@ -3,8 +3,10 @@
 namespace App\Livewire\Admin\Alumnos;
 
 use App\Actions\Alumnos\DarDeBaja;
+use App\Actions\Alumnos\EditarDatos;
 use App\Models\Curso;
 use App\Models\Inscripcion;
+use App\Models\User;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -38,6 +40,19 @@ class Index extends Component
 
     public string $motivo = '';
 
+    /** Ventana «Editar datos» (mismos nombres que las claves de error de EditarDatos) */
+    public ?int $editarId = null;
+
+    public string $dni = '';
+
+    public string $apellido = '';
+
+    public string $nombre = '';
+
+    public string $email = '';
+
+    public string $fecha_nacimiento = '';
+
     /** Al cambiar un filtro, volver a la primera página */
     public function updated(string $propiedad): void
     {
@@ -48,14 +63,35 @@ class Index extends Component
 
     public function abrirBaja(int $id): void
     {
+        $this->cerrar();
         $this->bajaId = Inscripcion::where('estado', 'activa')->findOrFail($id)->id;
-        $this->motivo = '';
-        $this->resetErrorBag();
+    }
+
+    /** Los datos son de la persona: valen para todos sus cursos */
+    public function abrirEdicion(int $inscripcionId): void
+    {
+        $alumno = Inscripcion::with('alumno')->findOrFail($inscripcionId)->alumno;
+
+        $this->cerrar();
+        $this->aviso = null;
+        $this->editarId = $alumno->id;
+        $this->fill($alumno->only('dni', 'apellido', 'nombre', 'email'));
+        $this->fecha_nacimiento = $alumno->fecha_nacimiento?->format('Y-m-d') ?? '';
+    }
+
+    public function guardarDatos(): void
+    {
+        $alumno = User::findOrFail($this->editarId);
+        $envioEnlace = EditarDatos::ejecutar($alumno, $this->only('dni', 'apellido', 'nombre', 'email', 'fecha_nacimiento'));
+
+        $this->aviso = "Se guardaron los datos de {$alumno->nombreCompleto()}."
+            .($envioEnlace ? ' Como todavía no había entrado, le mandamos al correo nuevo el enlace para crear su contraseña.' : '');
+        $this->cerrar();
     }
 
     public function cerrar(): void
     {
-        $this->reset('bajaId', 'motivo');
+        $this->reset('bajaId', 'motivo', 'editarId', 'dni', 'apellido', 'nombre', 'email', 'fecha_nacimiento');
         $this->resetErrorBag();
     }
 
