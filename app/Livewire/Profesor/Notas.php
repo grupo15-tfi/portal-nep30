@@ -2,11 +2,13 @@
 
 namespace App\Livewire\Profesor;
 
+use App\Actions\Notas\CerrarModulo;
 use App\Actions\Notas\GuardarNota;
 use App\Models\CursoProfesor;
 use App\Models\Evaluacion;
 use App\Models\Inscripcion;
 use App\Models\InscripcionMateria;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 /**
@@ -42,6 +44,11 @@ class Notas extends Component
 
     public string $fecha = '';
 
+    // ---------- Ventana «Cerrar módulo»: la nota final la decide el profesor ----------
+    public ?int $cierreId = null;
+
+    public string $nota_final = '';
+
     public function mount(CursoProfesor $cursoProfesor): void
     {
         // Solo el profesor de esta asignación (la base también lo controla con trg_eval_bi)
@@ -63,8 +70,39 @@ class Notas extends Component
 
     public function cerrar(): void
     {
-        $this->reset(['ventanaAbierta', 'inscripcion_materia_id', 'tipo', 'nota', 'fecha']);
+        $this->reset(['ventanaAbierta', 'inscripcion_materia_id', 'tipo', 'nota', 'fecha', 'cierreId', 'nota_final']);
         $this->resetErrorBag();
+    }
+
+    public function abrirCierre(int $inscripcionMateriaId): void
+    {
+        $im = $this->deEstaMateria()->findOrFail($inscripcionMateriaId);
+
+        $this->cerrar();
+        $this->aviso = null;
+        $this->cierreId = $im->id;
+    }
+
+    public function cerrarModulo(): void
+    {
+        $nota = self::numero($this->nota_final);
+        if ($nota === null) {
+            throw ValidationException::withMessages(['nota_final' => 'Escribí la nota final, de 1 a 10.']);
+        }
+
+        $im = CerrarModulo::ejecutar($this->deEstaMateria()->findOrFail($this->cierreId), $nota);
+
+        $this->aviso = 'Se cerró el módulo de '.$im->inscripcion->alumno->nombreCompleto().' con un '.self::formatoNota($im->nota_final)
+            .': quedó '.mb_strtolower(self::ESTADOS[$im->estado]).'.';
+        $this->cerrar();
+    }
+
+    /** «7,50» → 7.5; null si no es un número */
+    private static function numero(string $texto): ?float
+    {
+        $texto = str_replace(',', '.', trim($texto));
+
+        return is_numeric($texto) ? (float) $texto : null;
     }
 
     public function guardar(): void
@@ -113,7 +151,14 @@ class Notas extends Component
 
         $elegida = $this->inscripcion_materia_id ? $filas->firstWhere('id', $this->inscripcion_materia_id) : null;
 
+        $cierre = $this->cierreId ? $filas->firstWhere('id', $this->cierreId) : null;
+        $final = self::numero($this->nota_final);
+
         return view('livewire.profesor.notas', [
+            'cierre'       => $cierre,
+            'asistencia'   => $cierre ? CerrarModulo::asistencia($cierre) : null,
+            // null: todavía no escribió una nota válida; []: acredita
+            'loQueFalta'   => $cierre && $final !== null && $final >= 1 && $final <= 10 && round($final, 2) === $final ? CerrarModulo::loQueFalta($cierre, $final) : null,
             'filas'        => $filas,
             'evaluaciones' => $evaluaciones,
             'elegida'      => $elegida,

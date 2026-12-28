@@ -29,15 +29,16 @@ class VentanaDeCorreccion
      * Lanza el error si no se puede corregir.
      *
      * @param  array{autorizo?: string, motivo?: string}|null  $autorizacion  solo hace falta si el registro está cerrado
+     * @param  string  $campo  la fecha que cuenta: cuándo se cargó o, en un módulo, cuándo se cerró (updated_at)
      * @return array{autorizo: string, motivo: string}|null  null si se corrige el mismo día
      */
-    public static function controlar(Model $registro, ?array $autorizacion = null): ?array
+    public static function controlar(Model $registro, ?array $autorizacion = null, string $campo = 'created_at'): ?array
     {
         if (! Auth::user()?->hasRole('administrador')) {
             throw ValidationException::withMessages(['correccion' => self::SOLO_ADMINISTRACION]);
         }
 
-        if (self::abierto($registro)) {
+        if (self::abierto($registro, $campo)) {
             return null;
         }
 
@@ -82,8 +83,8 @@ class VentanaDeCorreccion
     }
 
     /** ¿Se cargó hoy? (hasta las 23:59 del día de la carga) */
-    public static function abierto(Model $registro): bool
+    public static function abierto(Model $registro, string $campo = 'created_at'): bool
     {
-        return $registro->created_at !== null && $registro->created_at->isToday();
+        return $registro->{$campo} !== null && $registro->{$campo}->isToday();
     }
 }
