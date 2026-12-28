@@ -66,7 +66,7 @@
                                 <button type="button" wire:click="ver({{ $p->id }})">Ver</button>
                                 @if (in_array($p->estado, ['pendiente', 'en_espera']))
                                     <button type="button" wire:click="aprobar({{ $p->id }})"
-                                            wire:confirm="¿Aprobar la preinscripción de {{ $p->apellido }}, {{ $p->nombre }}? Se le envía un correo.">Aprobar</button>
+                                            wire:confirm="¿Aprobar la preinscripción de {{ $p->apellido }}, {{ $p->nombre }}?{{ $correoActivo ? ' Se le envía un correo.' : '' }}">Aprobar</button>
                                     <button type="button" wire:click="abrirRechazo({{ $p->id }})">Rechazar</button>
                                 @endif
                                 {{-- #107: primero se registra la documentación en papel; recién ahí aparece «Dar de alta» --}}
@@ -80,6 +80,8 @@
                                     @else
                                         <span class="text-sm text-texto-suave">Falta la documentación</span>
                                     @endif
+                                    {{-- #199: no se presentó, no va a cursar o se aprobó por error --}}
+                                    <button type="button" wire:click="abrirAnulacion({{ $p->id }})">Anular aprobación<span class="sr-only">: {{ $p->apellido }}, {{ $p->nombre }}</span></button>
                                 @endif
                             </div>
                         </td>
@@ -176,7 +178,7 @@
     @if ($aRechazar)
         <x-ventana titulo="Rechazar la preinscripción de {{ $aRechazar->apellido }}, {{ $aRechazar->nombre }}" id="titulo-rechazo">
             <form wire:submit="rechazar">
-                <label for="motivo">Motivo (le llega por correo al aspirante)</label>
+                <label for="motivo">Motivo{{ $correoActivo ? ' (le llega por correo al aspirante)' : ' (avisale por teléfono: el envío de correos está desactivado)' }}</label>
                 <textarea id="motivo" wire:model="motivo" rows="3" maxlength="500"
                           aria-describedby="error-motivo"></textarea>
                 @error('motivo') <p id="error-motivo" class="text-error">{{ $message }}</p> @enderror
@@ -186,6 +188,30 @@
                     <button type="submit" class="bg-error text-white" wire:loading.attr="disabled" wire:target="rechazar">
                         <span wire:loading.remove wire:target="rechazar">Rechazar</span>
                         <span wire:loading wire:target="rechazar">Rechazando…</span>
+                    </button>
+                </div>
+            </form>
+        </x-ventana>
+    @endif
+
+    {{-- #199: anular una aprobada que no se dio de alta --}}
+    @if ($aAnular)
+        <x-ventana titulo="Anular la aprobación de {{ $aAnular->apellido }}, {{ $aAnular->nombre }}" id="titulo-anular">
+            <p class="text-texto-suave">Usalo si no se presentó, avisó que no va a cursar o se aprobó por error. La preinscripción queda rechazada y la persona puede volver a anotarse. No se puede deshacer.</p>
+            @if ($aAnular->documentacionPresentada())
+                <p><strong>Ya tiene la documentación registrada:</strong> esa marca se borra. Acordate de devolverle los papeles.</p>
+            @endif
+            <form wire:submit="anular">
+                <label for="motivo-anular">Motivo{{ $correoActivo ? ' (le llega por correo al aspirante)' : ' (avisale por teléfono: el envío de correos está desactivado)' }}</label>
+                <textarea id="motivo-anular" wire:model="motivo" rows="3" maxlength="500"
+                          placeholder="Ej.: no se presentó con la documentación en la fecha indicada" aria-describedby="error-motivo-anular"></textarea>
+                @error('motivo') <p id="error-motivo-anular" class="text-error">{{ $message }}</p> @enderror
+                @error('estado') <p role="alert" class="text-error">{{ $message }}</p> @enderror
+                <div class="mt-4 flex justify-end gap-2">
+                    <button type="button" wire:click="cerrar">Cancelar</button>
+                    <button type="submit" class="bg-error text-white" wire:loading.attr="disabled" wire:target="anular">
+                        <span wire:loading.remove wire:target="anular">Anular aprobación</span>
+                        <span wire:loading wire:target="anular">Anulando…</span>
                     </button>
                 </div>
             </form>
@@ -216,7 +242,7 @@
 
     {{-- Errores de aprobar, alta o aviso (vienen de la #86) y de la documentación (#107) --}}
     @foreach (['estado', 'cupo', 'alta', 'documentacion'] as $clave)
-        @if (! $aRechazar && ! $aDocumentar)
+        @if (! $aRechazar && ! $aAnular && ! $aDocumentar)
             @error($clave) <p role="alert" class="text-error">{{ $message }}</p> @enderror
         @endif
     @endforeach

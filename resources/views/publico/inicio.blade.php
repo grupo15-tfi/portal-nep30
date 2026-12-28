@@ -222,7 +222,7 @@
         <div class="relative">
             <p class="etiqueta text-[#C9D6F2]">Preinscripción {{ $anio }}</p>
             <h2 id="titulo-preinscripcion" class="m-0 mb-3 font-titulos text-3xl font-bold tracking-[-0.02em] text-white md:text-4xl">Preinscribite en línea</h2>
-            <p class="m-0 max-w-2xl text-lg text-[#DCE3F5]">Elegí curso, sede y turno. Te confirmamos por correo y, si no hay cupo, quedás en la lista de espera por orden de llegada.</p>
+            <p class="m-0 max-w-2xl text-lg text-[#DCE3F5]">Elegí curso, sede y turno. Al terminar te damos un código de seguimiento y, si no hay cupo, quedás en la lista de espera por orden de llegada.</p>
         </div>
         <a href="{{ route('oferta') }}" class="boton boton-principal relative mt-6 shrink-0 bg-white text-navy-900 hover:bg-primario-claro hover:text-navy-900 md:mt-0">
             Empezar preinscripción

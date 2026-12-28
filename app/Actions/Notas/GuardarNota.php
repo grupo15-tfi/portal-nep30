@@ -2,6 +2,7 @@
 
 namespace App\Actions\Notas;
 
+use App\Actions\Correcciones\VentanaDeCorreccion;
 use App\Models\Evaluacion;
 use App\Models\InscripcionMateria;
 use Illuminate\Database\QueryException;
@@ -11,17 +12,23 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HU11 (#89): cargar o corregir una nota.
- * Contrato (#84): ejecutar(array $datos, ?Evaluacion $evaluacion = null): Evaluacion
+ * HU11 (#89): cargar o corregir una nota. #177: corregir es solo del administrador.
+ * Contrato (#84): ejecutar(array $datos, ?Evaluacion $evaluacion = null, ?array $autorizacion = null): Evaluacion
  *   $datos: inscripcion_materia_id, tipo, nota, fecha
+ *   $autorizacion: ['autorizo' => …, 'motivo' => …], solo para corregir una nota cargada otro día
  *   Errores: ValidationException con esas mismas claves.
  * Al cargar, cargada_por = usuario autenticado. Al corregir no se cambia ni el alumno ni la materia,
  * y la base guarda el valor anterior y el nuevo en la auditoría (trg_eval_au).
  */
 class GuardarNota
 {
-    public static function ejecutar(array $datos, ?Evaluacion $evaluacion = null): Evaluacion
+    public static function ejecutar(array $datos, ?Evaluacion $evaluacion = null, ?array $autorizacion = null): Evaluacion
     {
+        // #177: una nota cargada solo la corrige el administrador; si es de otro día, con autorización
+        if ($evaluacion) {
+            $autorizacion = VentanaDeCorreccion::controlar($evaluacion, $autorizacion);
+        }
+
         $validos = Validator::make($datos, [
             'inscripcion_materia_id' => ['required', 'integer', Rule::exists('inscripcion_materias', 'id')],
             'tipo'                   => ['required', Rule::in(array_keys(Evaluacion::TIPOS))],
@@ -53,7 +60,7 @@ class GuardarNota
 
         try {
             if ($evaluacion) {
-                $evaluacion->update($validos);
+                VentanaDeCorreccion::aplicar($autorizacion, fn () => $evaluacion->update($validos));
 
                 return $evaluacion;
             }

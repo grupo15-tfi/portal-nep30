@@ -68,6 +68,10 @@ Route::middleware(['auth', 'role:administrador'])->prefix('admin')->name('admin.
     Route::view('/cursos', 'admin.cursos')->name('cursos');
     Route::view('/planes', 'admin.planes')->name('planes');
     Route::view('/sedes', 'admin.sedes')->name('sedes');
+    // #177: correcciones de notas, asistencias y clases (solo el administrador)
+    Route::view('/correcciones', 'admin.correcciones')->name('correcciones');
+    // #187: períodos lectivos (cada curso pertenece a uno)
+    Route::view('/periodos', 'admin.periodos')->name('periodos');
     // HU08 (#14): gestión de profesores
     Route::view('/profesores', 'admin.profesores')->name('profesores.index');
     Route::get('/profesores/{profesor}/asignaciones', fn (User $profesor) => view('admin.profesores-asignaciones', ['profesor' => $profesor]))
@@ -84,6 +88,8 @@ Route::middleware(['auth', 'role:administrador'])->prefix('admin')->name('admin.
     Route::get('/alumnos/{inscripcion}/historial', [HistorialPdfController::class, 'admin'])->name('alumnos.historial');
     // HU16 (#123): registro de auditoría
     Route::view('/auditoria', 'admin.auditoria')->name('auditoria');
+    // #200: observaciones del Auditor, para responderlas
+    Route::view('/observaciones', 'admin.observaciones')->name('observaciones');
     // #162: estadísticas de alumnos por plan en PDF (en pantalla están en el Inicio)
     Route::get('/estadisticas/pdf', EstadisticasPdfController::class)->name('estadisticas.pdf');
 });
@@ -118,10 +124,12 @@ Route::middleware(['auth', 'role:alumno'])->prefix('alumno')->name('alumno.')->g
     // Historias del rol Alumno: sus rutas van acá
 });
 
-// HU12 (#119): descargas de tareas y entregas. Las controla el controlador (profesor de la asignación o alumno del curso).
+// HU12 (#119, #203): ver y descargar los archivos de tareas y entregas. Las controla el controlador (profesor de la asignación o alumno del curso).
 Route::middleware('auth')->prefix('campus')->group(function () {
     Route::get('/tareas/{tarea}/archivo', [ArchivosDeTareasController::class, 'consigna'])->name('tareas.archivo');
+    Route::get('/tareas/{tarea}/ver', [ArchivosDeTareasController::class, 'verConsigna'])->name('tareas.ver');
     Route::get('/entregas/{entrega}/archivo', [ArchivosDeTareasController::class, 'entrega'])->name('entregas.archivo');
+    Route::get('/entregas/{entrega}/ver', [ArchivosDeTareasController::class, 'verEntrega'])->name('entregas.ver');
 });
 
 Route::middleware(['auth', 'role:auditor'])->prefix('auditor')->name('auditor.')->group(function () {
@@ -132,6 +140,12 @@ Route::middleware(['auth', 'role:auditor'])->prefix('auditor')->name('auditor.')
     Route::view('/auditoria', 'auditor.auditoria')->name('auditoria');
     // #162: estadísticas de alumnos por plan en PDF (en pantalla están en el Inicio)
     Route::get('/estadisticas/pdf', EstadisticasPdfController::class)->name('estadisticas.pdf');
+    // #178, #179 y #180: cursos, con sus alumnos, profesores, asistencia, notas y entregas (solo lectura)
+    Route::get('/cursos', fn () => view('auditor.cursos', ['modo' => 'cursos']))->name('cursos');
+    Route::get('/cursos/{curso}', fn (\App\Models\Curso $curso) => view('auditor.curso', ['curso' => $curso]))->name('cursos.ver');
+    Route::get('/asistencia', fn () => view('auditor.cursos', ['modo' => 'asistencia']))->name('asistencia');
+    // #200: sus observaciones y las respuestas (lo único que escribe el Auditor)
+    Route::view('/observaciones', 'auditor.observaciones')->name('observaciones');
     // Historias del rol Auditor: sus rutas van acá
 });
 

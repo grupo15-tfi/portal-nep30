@@ -253,4 +253,53 @@ class TareasPantallaTest extends TestCase
         Livewire::actingAs($this->usuario('alumno@nep30.test'))->test(TareasAlumno::class)
             ->assertSee('Descargar consigna')->assertSee('Ver mi entrega');
     }
+
+    // ── Ver sin descargar (#203) ───────────────────────────
+
+    /** Una tarea con consigna y entrega de ese tipo; devuelve [html del profesor, html de la alumna] */
+    private function pantallasConArchivos(string $tipo): array
+    {
+        $this->actingAs($this->usuario('profesor@nep30.test'));
+        $tarea = GuardarTarea::ejecutar([
+            'curso_profesor_id' => $this->corteYPeinado()->id, 'titulo' => 'TP con archivos', 'consigna' => null,
+            'fecha_entrega' => now()->addWeek()->format('Y-m-d H:i'), 'archivo' => UploadedFile::fake()->create("c.{$tipo}", 50),
+        ]);
+        $inscripcion = Inscripcion::where('alumno_id', $this->usuario('alumno@nep30.test')->id)->firstOrFail();
+        $entrega = EntregarTarea::ejecutar($tarea, $inscripcion, UploadedFile::fake()->create("tp.{$tipo}", 50));
+
+        return [
+            Livewire::actingAs($this->usuario('profesor@nep30.test'))->test(TareasProfesor::class)->call('verEntregas', $tarea->id)->html(),
+            Livewire::actingAs($this->usuario('alumno@nep30.test'))->test(TareasAlumno::class)->html(),
+            route('tareas.ver', $tarea), route('entregas.ver', $entrega), route('tareas.archivo', $tarea), route('entregas.archivo', $entrega),
+        ];
+    }
+
+    public function test_un_pdf_se_puede_ver_en_otra_pestana_y_descargar(): void
+    {
+        [$profesor, $alumna, $verConsigna, $verEntrega, $bajarConsigna, $bajarEntrega] = $this->pantallasConArchivos('pdf');
+
+        foreach ([$profesor, $alumna] as $html) {
+            foreach ([$verConsigna, $verEntrega] as $url) {
+                $this->assertStringContainsString('href="'.$url.'" target="_blank" rel="noopener"', $html);
+            }
+            foreach ([$bajarConsigna, $bajarEntrega] as $url) {
+                $this->assertStringContainsString('href="'.$url.'"', $html);
+            }
+        }
+        foreach (['Ver consigna', 'Descargar consigna', 'Ver mi entrega', 'Descargar mi entrega'] as $boton) {
+            $this->assertStringContainsString($boton, $alumna);
+        }
+    }
+
+    public function test_un_docx_solo_se_puede_descargar(): void
+    {
+        [$profesor, $alumna, $verConsigna, $verEntrega, $bajarConsigna, $bajarEntrega] = $this->pantallasConArchivos('docx');
+
+        foreach ([$profesor, $alumna] as $html) {
+            $this->assertStringNotContainsString($verConsigna, $html);
+            $this->assertStringNotContainsString($verEntrega, $html);
+            $this->assertStringContainsString($bajarConsigna, $html);
+            $this->assertStringContainsString($bajarEntrega, $html);
+        }
+    }
 }

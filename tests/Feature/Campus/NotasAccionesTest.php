@@ -124,13 +124,16 @@ class NotasAccionesTest extends TestCase
 
     public function test_corregir_una_nota_queda_en_la_auditoria_con_el_valor_anterior(): void
     {
-        DB::statement('SET @app_usuario_id = ?', [$this->profesora->id]);   // lo hace el middleware en cada pedido
+        // #177: corrige la administración, el mismo día de la carga (el seeder la cargó hoy)
+        $admin = User::where('email', 'admin@nep30.test')->firstOrFail();
+        $this->actingAs($admin);
+        DB::statement('SET @app_usuario_id = ?', [$admin->id]);   // lo hace el middleware en cada pedido
         $nota = $this->corteDe('alumno@nep30.test')->evaluaciones()->sole();   // el parcial con 8
 
         GuardarNota::ejecutar([...$nota->only('inscripcion_materia_id', 'tipo'), 'nota' => 9, 'fecha' => '2026-04-20'], $nota);
 
         $auditoria = DB::table('auditoria')->where(['tabla' => 'evaluaciones', 'registro_id' => $nota->id, 'accion' => 'modificacion'])->sole();
-        $this->assertSame($this->profesora->id, $auditoria->usuario_id);
+        $this->assertSame($admin->id, $auditoria->usuario_id);
         $this->assertEquals(8, json_decode($auditoria->valores_anteriores)->nota);
         $this->assertEquals(9, json_decode($auditoria->valores_nuevos)->nota);
         $this->assertSame('9.00', $nota->fresh()->nota);
@@ -138,6 +141,7 @@ class NotasAccionesTest extends TestCase
 
     public function test_al_corregir_no_se_pasa_la_nota_a_otro_alumno(): void
     {
+        $this->actingAs(User::where('email', 'admin@nep30.test')->firstOrFail());   // #177: corrige la administración
         $nota = $this->corteDe('alumno@nep30.test')->evaluaciones()->sole();
 
         $this->assertArrayHasKey('inscripcion_materia_id', $this->errores(fn () => GuardarNota::ejecutar($this->datos(), $nota)));

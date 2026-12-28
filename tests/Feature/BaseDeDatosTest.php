@@ -28,9 +28,12 @@ class BaseDeDatosTest extends TestCase
     {
         $tablas = $this->contar("SELECT COUNT(*) FROM information_schema.TABLES
             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME <> 'migrations'");
-        $this->assertSame(34, $tablas, 'tablas');
-        $this->assertSame(39, $this->contar('SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()'), 'triggers');
-        $this->assertSame(2, $this->contar("SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = 'PROCEDURE'"), 'procedimientos');
+        $this->assertSame(34 + 1, $tablas, 'tablas');   // + observaciones (#200)
+        // 39 del modelo y sus ajustes + 54 de solo lectura del Auditor en 18 tablas de catálogo (#147)
+        // + 7 de las correcciones (#177): 6 de exigir_correccion en notas, asistencias y clases, y trg_clase_au
+        // + 5 de observaciones (#200)
+        $this->assertSame(39 + 54 + 7 + 5, $this->contar('SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()'), 'triggers');
+        $this->assertSame(2 + 1, $this->contar("SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = 'PROCEDURE'"), 'procedimientos');
         $this->assertSame(7, $this->contar('SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE()'), 'vistas');
     }
 
@@ -67,7 +70,7 @@ class BaseDeDatosTest extends TestCase
 
     public function test_la_correccion_de_asistencia_queda_auditada(): void
     {
-        $profesor = User::where('email', 'profesor@nep30.test')->firstOrFail();
+        $profesor = User::where('email', 'admin@nep30.test')->firstOrFail();   // #177: corrige la administración
         $asistencia = DB::table('asistencias')->where('estado', 'justificado')->first();
 
         DB::statement('SET @app_usuario_id = ?, @app_ip = ?', [$profesor->id, '127.0.0.1']);

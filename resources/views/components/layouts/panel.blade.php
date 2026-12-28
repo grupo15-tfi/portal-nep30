@@ -25,16 +25,19 @@
             ['—', 'Gestión académica'],                     // #156: los grupos se muestran como títulos
             ['Sedes', 'admin.sedes'],
             ['Planes de estudio', 'admin.planes'],
+            ['Períodos lectivos', 'admin.periodos'],       // #187
             ['Cursos', 'admin.cursos'],
             ['Profesores', 'admin.profesores.index'],       // HU08
             ['Preinscripciones', 'admin.preinscripciones'], // HU09
             ['Alumnos', 'admin.alumnos'],                   // HU09 (#88)
+            ['Correcciones', 'admin.correcciones'],         // #177
             ['—', 'Sitio web'],
             ['Noticias', 'admin.noticias'],                 // HU10 (#75)
             ['Contenidos', 'admin.contenidos'],             // HU10 (#75)
             ['Calendario', 'admin.calendario'],             // HU10 (#75)
             ['—', 'Control'],
             ['Auditoría', 'admin.auditoria'],               // HU16
+            ['Observaciones', 'admin.observaciones'],       // #200
         ],
         'profesor' => [
             ['Inicio', 'profesor.inicio'],
@@ -52,7 +55,11 @@
         'auditor' => [
             ['Inicio', 'auditor.inicio'],
             ['Resumen por sede', 'auditor.sedes'],          // HU18
-            ['Auditoría', 'auditor.auditoria'],             // HU18
+            ['—', 'Auditoría'],                             // #180: sección con sus subsecciones
+            ['Registro de cambios', 'auditor.auditoria'],   // HU18
+            ['Cursos', 'auditor.cursos'],                   // #178
+            ['Asistencia y notas', 'auditor.asistencia'],   // #179
+            ['Observaciones', 'auditor.observaciones'],     // #200
         ],
     ];
 
@@ -69,6 +76,7 @@
         'sedes'            => 'M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
         'planes'           => 'M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z',
         'cursos'           => 'M3 7h18v13H3zM8 7V4h8v3',
+        'periodos'         => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
         'index'            => 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
         'preinscripciones' => 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9',
         'alumnos'          => 'M22 10 12 5 2 10l10 5zM6 12v5c3 2 9 2 12 0v-5',
@@ -76,12 +84,16 @@
         'contenidos'       => 'M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z',
         'calendario'       => 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
         'auditoria'        => 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+        'observaciones'    => 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 8h8M8 12h5',
         'materias'         => 'M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z',
         'tareas'           => 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9',
         'notas'            => 'M12 2l3 6.3 7 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 7-1z',
+        'correcciones'     => 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
         'asistencia'       => 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M9 15l2 2 4-4',
         'historial'        => 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5',
     ];
+    // #200: campanita y cantidad en el menú (null: ese rol no la tiene)
+    $observaciones = \App\Queries\CampanitaDeObservaciones::cuantas($usuario);
     $icono = fn (string $ruta) => $iconos[\Illuminate\Support\Str::afterLast($ruta, '.')] ?? $iconos['inicio'];
 @endphp
 
@@ -119,6 +131,11 @@
                 </div>
             </div>
 
+            <div class="flex shrink-0 items-center gap-3">
+            @if ($observaciones !== null)
+                <x-campanita :cuantas="$observaciones" :ruta="$rol === 'administrador' ? 'admin.observaciones' : 'auditor.observaciones'"
+                             :singular="$rol === 'administrador' ? 'pendiente' : 'respuesta nueva'" :plural="$rol === 'administrador' ? 'pendientes' : 'respuestas nuevas'" />
+            @endif
             <div class="hidden md:flex items-center gap-3">
                 <a href="{{ route('perfil') }}" class="boton inline-flex min-h-11 items-center rounded-[10px] border border-white/60 px-4 font-bold text-white no-underline hover:bg-white/10 hover:text-white">Mi perfil</a>
                 <form method="POST" action="{{ route('logout') }}">
@@ -140,6 +157,7 @@
                            @if (request()->routeIs($ruta)) aria-current="page" @endif
                            class="block px-4 py-2 hover:bg-primario-claro {{ request()->routeIs($ruta) ? 'font-semibold text-primario' : '' }}">
                             {{ $texto }}
+                            @if ($ruta === 'admin.observaciones') <x-cuantas-observaciones :cuantas="$observaciones" /> @endif
                         </a>
                     @endforeach
                     <a href="{{ route('perfil') }}" class="block px-4 py-2 hover:bg-primario-claro">Mi perfil</a>
@@ -149,6 +167,7 @@
                     </form>
                 </nav>
             </details>
+            </div>
         </div>
     </header>
 
@@ -168,6 +187,7 @@
                            class="flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2 no-underline {{ request()->routeIs($ruta) ? 'bg-primario text-white font-semibold' : 'text-texto hover:bg-white' }}">
                             <svg aria-hidden="true" class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $icono($ruta) }}"/></svg>
                             {{ $texto }}
+                            @if ($ruta === 'admin.observaciones') <x-cuantas-observaciones :cuantas="$observaciones" /> @endif
                         </a>
                     </li>
                 @endforeach
