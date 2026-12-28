@@ -83,6 +83,32 @@
             @endif
         </section>
 
+        @if ($dia === '')
+            <section aria-labelledby="titulo-modulos" class="mb-8">
+                <h2 id="titulo-modulos">Módulos cerrados</h2>
+                @if ($modulos->isEmpty())
+                    <p>{{ $ver === 'hoy' ? 'Hoy no se cerraron módulos' : 'No hay módulos cerrados' }}{{ $cursoId !== '' || $buscar !== '' ? ' con esos filtros' : '' }}.</p>
+                @else
+                    <table class="tabla-apilada">
+                        <caption class="sr-only">Módulos cerrados</caption>
+                        <thead><tr><th>Alumno</th><th>Curso y materia</th><th>Nota final</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+                        <tbody>
+                            @foreach ($modulos as $im)
+                                <tr wire:key="mod-{{ $im->id }}">
+                                    <td>{{ $im->inscripcion->alumno->nombreCompleto() }}</td>
+                                    <td data-etiqueta="Curso y materia">{{ $im->inscripcion->curso->planEstudio->nombre }} · {{ $im->materia->nombre }}</td>
+                                    <td data-etiqueta="Nota final"><strong>{{ \App\Livewire\Profesor\Notas::formatoNota($im->nota_final) }}</strong></td>
+                                    <td data-etiqueta="Estado">{{ \App\Livewire\Profesor\Notas::ESTADOS[$im->estado] }}</td>
+                                    <td><button type="button" wire:click="reabrirModulo({{ $im->id }})">Reabrir<span class="sr-only"> el módulo de {{ $im->inscripcion->alumno->nombreCompleto() }}</span></button></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    @include('livewire.admin.correcciones.paginas', ['lista' => $modulos, 'pagina' => 'modulos'])
+                @endif
+            </section>
+        @endif
+
         {{-- Una clase no es de un alumno: al buscar uno no se muestran --}}
         @if (trim($buscar) === '')
             <section aria-labelledby="titulo-clases">
@@ -112,7 +138,7 @@
     @endif
 
     @if ($corrigiendo)
-        <x-ventana id="titulo-correccion" :titulo="'Corregir '.$corrigiendo" cerrar="cerrar">
+        <x-ventana id="titulo-correccion" :titulo="$corrigiendo === 'modulo' ? 'Reabrir módulo' : 'Corregir '.$corrigiendo" cerrar="cerrar">
             <form wire:submit="guardar">
                 @error('correccion') <p role="alert">{{ $message }}</p> @enderror
 
@@ -134,7 +160,11 @@
                     @error('inscripcion_materia_id') <p role="alert">{{ $message }}</p> @enderror
                 @endif
 
-                @if ($corrigiendo !== 'asistencia')
+                @if ($corrigiendo === 'modulo')
+                    <p>Vuelve a «Cursando» y se borra la nota final. Las demás notas y la asistencia no se tocan. Después, el profesor lo cierra de nuevo.</p>
+                @endif
+
+                @if (in_array($corrigiendo, ['nota', 'clase'], true))
                     <div>
                         <label for="fecha">Fecha *</label>
                         <input id="fecha" type="date" wire:model="fecha" max="{{ today()->format('Y-m-d') }}">
@@ -150,7 +180,7 @@
                     </div>
                 @endif
 
-                @if ($corrigiendo !== 'nota')
+                @if (in_array($corrigiendo, ['asistencia', 'clase'], true))
                     <fieldset>
                         <legend>Estado</legend>
                         @foreach ($corrigiendo === 'clase' ? $estadosClase : $estados as $valor => $texto)
@@ -182,7 +212,7 @@
 
                 <div class="mt-4 flex gap-2">
                     <button type="submit" wire:loading.attr="disabled" wire:target="guardar">
-                        <span wire:loading.remove wire:target="guardar">Guardar corrección</span>
+                        <span wire:loading.remove wire:target="guardar">{{ $corrigiendo === 'modulo' ? 'Reabrir módulo' : 'Guardar corrección' }}</span>
                         <span wire:loading wire:target="guardar">Guardando…</span>
                     </button>
                     <button type="button" wire:click="cerrar">Cancelar</button>

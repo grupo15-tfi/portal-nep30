@@ -31,12 +31,14 @@ class CerrarModulo
         $im->loadMissing('inscripcion.curso.planEstudio');
         PuedeCargarNotas::controlar(Auth::user(), $im);
 
+        if ($im->inscripcion->estado !== 'activa') {
+            throw ValidationException::withMessages(['nota_final' => 'La inscripción de este alumno no está activa.']);
+        }
         if ($im->estado === 'acreditada') {
             throw ValidationException::withMessages(['nota_final' => 'Este módulo ya está acreditado.']);
         }
 
-        $plan = $im->inscripcion->curso->planEstudio;
-        $acredita = $notaFinal >= (float) $plan->nota_aprobacion && self::cumpleAsistencia($im);
+        $acredita = self::loQueFalta($im, $notaFinal) === [];
 
         try {
             $im->update([
@@ -53,14 +55,34 @@ class CerrarModulo
         return $im->refresh();
     }
 
-    /** Asistencia de la materia según la vista de la base. Sin clases dictadas todavía, no la bloquea. */
-    private static function cumpleAsistencia(InscripcionMateria $im): bool
+    /**
+     * Por qué no acreditaría con esa nota; vacío si acredita. La pantalla lo muestra antes de cerrar.
+     *
+     * @return list<string>
+     */
+    public static function loQueFalta(InscripcionMateria $im, float $notaFinal): array
     {
-        $fila = DB::table('v_asistencia_porcentaje')
+        $plan = $im->loadMissing('inscripcion.curso.planEstudio')->inscripcion->curso->planEstudio;
+        $asistencia = self::asistencia($im);
+        $falta = [];
+
+        if ($notaFinal < (float) $plan->nota_aprobacion) {
+            $falta[] = 'la nota no llega a '.rtrim(rtrim(number_format((float) $plan->nota_aprobacion, 2, ',', ''), '0'), ',');
+        }
+        // Sin clases dictadas todavía, la asistencia no lo bloquea
+        if ($asistencia && ! $asistencia->cumple_minimo) {
+            $falta[] = "la asistencia no llega al {$plan->asistencia_minima} %";
+        }
+
+        return $falta;
+    }
+
+    /** Asistencia de la materia según la vista de la base (porcentaje, clases_dictadas, cumple_minimo), o null si no hay clases */
+    public static function asistencia(InscripcionMateria $im): ?object
+    {
+        return DB::table('v_asistencia_porcentaje')
             ->where('inscripcion_id', $im->inscripcion_id)
             ->where('materia_id', $im->materia_id)
             ->first();
-
-        return $fila === null || (bool) $fila->cumple_minimo;
     }
 }

@@ -60,9 +60,17 @@
                             </td>
                             <td data-etiqueta="Acciones">
                                 @if ($activa)
-                                    <button type="button" wire:click="nueva({{ $im->id }})">
-                                        Cargar nota<span class="sr-only">: {{ $im->inscripcion->alumno->nombreCompleto() }}</span>
-                                    </button>
+                                    <div class="flex flex-wrap gap-2">
+                                        <button type="button" wire:click="nueva({{ $im->id }})">
+                                            Cargar nota<span class="sr-only">: {{ $im->inscripcion->alumno->nombreCompleto() }}</span>
+                                        </button>
+                                        {{-- Un módulo pendiente se puede volver a cerrar (por ejemplo, si rindió de nuevo) --}}
+                                        @if ($im->estado !== 'acreditada')
+                                            <button type="button" wire:click="abrirCierre({{ $im->id }})">
+                                                Cerrar módulo<span class="sr-only">: {{ $im->inscripcion->alumno->nombreCompleto() }}</span>
+                                            </button>
+                                        @endif
+                                    </div>
                                 @else
                                     —
                                 @endif
@@ -73,6 +81,7 @@
             </table>
         </div>
         <p class="text-sm text-texto-suave">Una nota cargada no se cambia desde acá: si hay un error, avisale a la administración, si podés el mismo día. Después hace falta la autorización de la dirección.</p>
+        <p class="text-sm text-texto-suave">Cuando el alumno termina, usá <strong>Cerrar módulo</strong> para poner la nota final. Hasta que no lo cierres, figura «Cursando» y no se acredita.</p>
     @endif
 
     {{-- Cargar en la ventana emergente compartida (#73). #177: el profesor no corrige --}}
@@ -109,6 +118,48 @@
 
                 <div class="flex flex-wrap gap-2 max-w-none">
                     <button type="submit" wire:loading.attr="disabled" wire:target="guardar">Guardar nota</button>
+                    <button type="button" wire:click="cerrar">Cancelar</button>
+                </div>
+            </form>
+        </x-ventana>
+    @endif
+
+    {{-- Cerrar el módulo con la nota final. Antes de confirmar se ve cómo va a quedar --}}
+    @if ($cierre)
+        <x-ventana id="titulo-cierre" titulo="Cerrar módulo" cerrar="cerrar">
+            <p class="font-semibold">{{ $cierre->inscripcion->alumno->nombreCompleto() }}</p>
+            <ul class="max-w-none">
+                @forelse ($evaluaciones[$cierre->id] ?? [] as $ev)
+                    <li>{{ Notas::TIPOS[$ev->tipo] ?? $ev->tipo }}: <strong>{{ Notas::formatoNota($ev->nota) }}</strong> · {{ $ev->fecha->format('d/m/Y') }}</li>
+                @empty
+                    <li>Sin notas cargadas.</li>
+                @endforelse
+                <li>
+                    @if ($asistencia)
+                        Asistencia: <strong>{{ Notas::formatoNota($asistencia->porcentaje) }} %</strong> en {{ $asistencia->clases_dictadas }} {{ (int) $asistencia->clases_dictadas === 1 ? 'clase' : 'clases' }}
+                    @else
+                        Sin asistencia cargada: no se va a controlar el mínimo.
+                    @endif
+                </li>
+            </ul>
+
+            <form wire:submit="cerrarModulo">
+                @error('inscripcion_materia_id') <p role="alert" class="max-w-none">{{ $message }}</p> @enderror
+                <div class="max-w-none">
+                    <label for="nota_final">Nota final * (1 a 10)</label>
+                    <input id="nota_final" type="text" inputmode="decimal" wire:model.live.debounce.300ms="nota_final" maxlength="5" placeholder="Ej.: 7,50"
+                           aria-describedby="como-queda" @error('nota_final') aria-invalid="true" @enderror>
+                    @error('nota_final') <p role="alert">{{ $message }}</p> @enderror
+                </div>
+                <div id="como-queda" aria-live="polite" class="max-w-none">
+                    @if ($loQueFalta === [])
+                        <p class="rounded border-l-4 border-exito bg-exito-claro px-4 py-3">Va a quedar <strong>acreditado</strong>. Después, solo la administración lo puede reabrir.</p>
+                    @elseif ($loQueFalta)
+                        <p class="rounded border-l-4 border-amber-700 bg-amber-100 px-4 py-3">Va a quedar <strong>pendiente</strong>, porque {{ implode(' y ', $loQueFalta) }}. Lo vas a poder cerrar de nuevo.</p>
+                    @endif
+                </div>
+                <div class="flex flex-wrap gap-2 max-w-none">
+                    <button type="submit" wire:loading.attr="disabled" wire:target="cerrarModulo">Cerrar módulo</button>
                     <button type="button" wire:click="cerrar">Cancelar</button>
                 </div>
             </form>

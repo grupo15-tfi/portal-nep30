@@ -69,8 +69,8 @@
                             </div>
                         </td>
                         <td data-etiqueta="Acciones">
-                            {{-- #156: acciones lado a lado; «Dar de baja» discreto, porque es la acción peligrosa --}}
-                            <div class="flex flex-wrap items-center gap-2 xl:flex-nowrap">
+                            {{-- #156: acciones juntas; «Dar de baja» discreto, porque es la acción peligrosa --}}
+                            <div class="flex flex-wrap items-center gap-2">
                                 {{-- HU17 (#127): el PDF lo genera #126; el botón aparece cuando existe su ruta --}}
                                 @if (\Illuminate\Support\Facades\Route::has('admin.alumnos.historial'))
                                     <a href="{{ route('admin.alumnos.historial', $inscripcion) }}"
@@ -78,6 +78,9 @@
                                         Historial (PDF)<span class="sr-only">: {{ $inscripcion->alumno->nombreCompleto() }}</span>
                                     </a>
                                 @endif
+                                <button type="button" wire:click="abrirEdicion({{ $inscripcion->id }})" class="boton boton-secundario whitespace-nowrap px-4 text-sm">
+                                    Editar datos<span class="sr-only">: {{ $inscripcion->alumno->nombreCompleto() }}</span>
+                                </button>
                                 @if ($inscripcion->estado === 'activa')
                                     <button type="button" wire:click="abrirBaja({{ $inscripcion->id }})"
                                             class="boton boton-peligro whitespace-nowrap px-3 text-sm">
@@ -100,6 +103,28 @@
             <span>Página {{ $inscripciones->currentPage() }} de {{ $inscripciones->lastPage() }}</span>
             <button type="button" wire:click="nextPage" @disabled(! $inscripciones->hasMorePages())>Siguiente »</button>
         </nav>
+    @endif
+
+    {{-- Corregir los datos de la persona: un correo mal escrito no la deja entrar --}}
+    @if ($editarId)
+        <x-ventana id="titulo-editar" titulo="Editar datos del alumno" cerrar="cerrar">
+            <p class="text-texto-suave">Valen para todos sus cursos. El cambio queda en la auditoría.</p>
+            <form wire:submit="guardarDatos">
+                @error('datos') <p role="alert" class="max-w-none">{{ $message }}</p> @enderror
+                @foreach ([['dni', 'DNI *', 'text'], ['apellido', 'Apellido *', 'text'], ['nombre', 'Nombre *', 'text'], ['email', 'Correo *', 'email'], ['fecha_nacimiento', 'Fecha de nacimiento *', 'date']] as [$campo, $etiqueta, $tipo])
+                    <div class="max-w-none">
+                        <label for="{{ $campo }}">{{ $etiqueta }}</label>
+                        <input id="{{ $campo }}" type="{{ $tipo }}" wire:model="{{ $campo }}" autocomplete="off" @error($campo) aria-invalid="true" @enderror>
+                        @if ($campo === 'email') <p class="mb-0 text-sm text-texto-suave">Es el usuario con el que entra al campus. Si lo cambiás, avisale.</p> @endif
+                        @error($campo) <p role="alert">{{ $message }}</p> @enderror
+                    </div>
+                @endforeach
+                <div class="flex flex-wrap gap-2 max-w-none">
+                    <button type="submit" wire:loading.attr="disabled" wire:target="guardarDatos">Guardar cambios</button>
+                    <button type="button" wire:click="cerrar">Cancelar</button>
+                </div>
+            </form>
+        </x-ventana>
     @endif
 
     {{-- Baja con motivo en la ventana emergente compartida (#73) --}}

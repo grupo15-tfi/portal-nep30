@@ -181,6 +181,14 @@ class FraseDeAuditoria
             $this->anotar('Nota final', self::numero($this->antes('nota_final')), $nota ?? 'Sin nota');
         }
 
+        // La administración reabrió un módulo ya cerrado
+        if (in_array($this->antes('estado'), ['acreditada', 'pendiente'], true) && $this->ahora('estado') === 'cursando') {
+            $tenia = self::numero($this->antes('nota_final'));
+
+            return ['Módulo reabierto', "{$this->quien} reabrió {$materia} de {$this->persona}, que figuraba «".(self::MATERIA[$this->antes('estado')] ?? $this->antes('estado')).'»'
+                .($tenia ? " con un {$tenia}" : '').'.'.$this->autorizacion()];
+        }
+
         if ($this->cambio('estado')) {
             $antes = self::MATERIA[$this->antes('estado')] ?? $this->antes('estado');
             $ahora = self::MATERIA[$this->ahora('estado')] ?? $this->ahora('estado');
