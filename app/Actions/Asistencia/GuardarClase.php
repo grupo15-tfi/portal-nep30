@@ -11,21 +11,33 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HU13 (#92): crear o editar una clase de una asignación.
- * Contrato (#85): ejecutar(CursoProfesor $cp, array $datos, ?Clase $clase = null): Clase
+ * HU13 (#92): crear una clase de una asignación. #177: el profesor solo la carga; corregirla es CorregirClase.
+ * Contrato (#85): ejecutar(CursoProfesor $cp, array $datos): Clase
  *   $datos: fecha, hora_inicio?, hora_fin?, tema?, estado (dictada | suspendida)
  *   Errores: ValidationException con esas claves, y `clase` si la asignación no es del profesor.
  */
 class GuardarClase
 {
-    public static function ejecutar(CursoProfesor $cp, array $datos, ?Clase $clase = null): Clase
+    public const REPETIDA = 'Ya hay una clase de esta materia ese día a esa hora.';
+
+    public static function ejecutar(CursoProfesor $cp, array $datos): Clase
     {
         self::controlarProfesor($cp);
+        $validos = self::validar($cp, $datos);
 
-        if ($clase && $clase->curso_profesor_id !== $cp->id) {
-            throw ValidationException::withMessages(['clase' => 'Esa clase es de otra materia o curso.']);
+        try {
+            return Clase::create([...$validos, 'curso_profesor_id' => $cp->id]);
+        } catch (QueryException $e) {
+            if (($e->errorInfo[1] ?? null) === 1062) {
+                throw ValidationException::withMessages(['fecha' => self::REPETIDA]);
+            }
+            throw $e;
         }
+    }
 
+    /** Las reglas de los datos, para cargar y para corregir ($clase: la que se corrige) */
+    public static function validar(CursoProfesor $cp, array $datos, ?Clase $clase = null): array
+    {
         $validos = Validator::make($datos, [
             'fecha'       => ['required', 'date', 'before_or_equal:today'],
             'hora_inicio' => ['nullable', 'date_format:H:i'],
@@ -54,23 +66,10 @@ class GuardarClase
             ->exists();
 
         if ($repetida) {
-            throw ValidationException::withMessages(['fecha' => 'Ya hay una clase de esta materia ese día a esa hora.']);
+            throw ValidationException::withMessages(['fecha' => self::REPETIDA]);
         }
 
-        try {
-            if ($clase) {
-                $clase->update($validos);
-
-                return $clase;
-            }
-
-            return Clase::create([...$validos, 'curso_profesor_id' => $cp->id]);
-        } catch (QueryException $e) {
-            if (($e->errorInfo[1] ?? null) === 1062) {
-                throw ValidationException::withMessages(['fecha' => 'Ya hay una clase de esta materia ese día a esa hora.']);
-            }
-            throw $e;
-        }
+        return $validos;
     }
 
     /** Solo el profesor de la asignación registra sus clases */

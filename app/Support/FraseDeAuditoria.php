@@ -73,6 +73,7 @@ class FraseDeAuditoria
             'inscripcion_materias' => $yo->materia(),
             'evaluaciones'         => $yo->nota(),
             'asistencias'          => $yo->asistencia(),
+            'clases'               => $yo->clase(),
             'users'                => $yo->usuario(),
             'model_has_roles'      => $yo->rol(),
             default                => null,
@@ -235,7 +236,7 @@ class FraseDeAuditoria
         }
 
         return $partes
-            ? ['Nota corregida', "{$this->quien} corrigió la nota de {$this->persona} {$en}: ".self::lista($partes).'.']
+            ? ['Nota corregida', "{$this->quien} corrigió la nota de {$this->persona} {$en}: ".self::lista($partes).'.'.$this->autorizacion()]
             : ['Nota guardada sin cambios', "{$this->quien} volvió a guardar la nota de {$this->persona} {$en}, sin cambiarla."];
     }
 
@@ -250,7 +251,41 @@ class FraseDeAuditoria
         $clase .= $clase && $this->materiaCorta() ? ' de '.$this->materiaCorta() : '';
         $this->anotar('Asistencia', ucfirst($antes), ucfirst($ahora));
 
-        return ['Asistencia corregida', "{$this->quien} corrigió la asistencia de {$this->persona}{$clase}: figuraba {$antes} y ahora figura {$ahora}."];
+        return ['Asistencia corregida', "{$this->quien} corrigió la asistencia de {$this->persona}{$clase}: figuraba {$antes} y ahora figura {$ahora}.".$this->autorizacion()];
+    }
+
+    /** #177: el administrador corrigió la fecha, el tema o el estado de una clase */
+    private function clase(): ?array
+    {
+        $partes = [];
+        if ($this->cambio('estado')) {
+            $partes[] = "figuraba como {$this->antes('estado')} y ahora figura como {$this->ahora('estado')}";
+            $this->anotar('Clase', ucfirst($this->antes('estado')), ucfirst($this->ahora('estado')));
+        }
+        if ($this->cambio('fecha')) {
+            [$antes, $ahora] = [self::dia($this->antes('fecha')), self::dia($this->ahora('fecha'))];
+            $partes[] = "la fecha era el {$antes} y ahora es el {$ahora}";
+            $this->anotar('Fecha', $antes, $ahora);
+        }
+        if ($this->cambio('tema')) {
+            [$antes, $ahora] = [$this->antes('tema') ?? 'Sin tema', $this->ahora('tema') ?? 'Sin tema'];
+            $partes[] = "el tema era «{$antes}» y ahora es «{$ahora}»";
+            $this->anotar('Tema', $antes, $ahora);
+        }
+        if (! $partes) {
+            return null;
+        }
+        $materia = $this->materiaCorta() ? ' de '.$this->materiaCorta() : '';
+
+        return ['Clase corregida', "{$this->quien} corrigió la clase del ".self::dia($this->antes('fecha'))."{$materia}: ".self::lista($partes).'.'.$this->autorizacion()];
+    }
+
+    /** #177: si se corrigió algo cargado otro día, quién lo autorizó y por qué */
+    private function autorizacion(): string
+    {
+        $autorizo = trim((string) $this->ahora('autorizo'));
+
+        return $autorizo === '' ? '' : " Como se había cargado otro día, lo autorizó {$autorizo}.".$this->motivo('motivo_correccion');
     }
 
     private function usuario(): ?array

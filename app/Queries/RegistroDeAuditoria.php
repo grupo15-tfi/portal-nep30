@@ -32,6 +32,7 @@ class RegistroDeAuditoria
         'inscripcion_materias' => 'Materias de cada alumno',
         'evaluaciones'         => 'Notas',
         'asistencias'          => 'Asistencias',
+        'clases'               => 'Clases',   // #177
     ];
 
     public const ACCIONES = [

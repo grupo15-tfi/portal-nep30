@@ -119,6 +119,16 @@ class FraseDeAuditoriaTest extends TestCase
             'asistencia' => ['asistencias', 'modificacion', ['estado' => 'ausente', 'clase_id' => 3], ['estado' => 'justificado'], $asist, 'Laura Gómez',
                 'Asistencia corregida', 'Laura Gómez corrigió la asistencia de Ana Pérez en la clase del 10 de marzo de Corte y peinado: figuraba ausente y ahora figura con falta justificada.'],
 
+            // #177: correcciones con autorización de la dirección, y clases
+            'nota con autorización' => ['evaluaciones', 'modificacion', ['tipo' => 'parcial', 'nota' => 4], ['tipo' => 'parcial', 'nota' => 7, 'autorizo' => 'Laura Gómez, directora', 'motivo_correccion' => 'Era de otro alumno.'], $m, 'Nery Aguayo',
+                'Nota corregida', 'Nery Aguayo corrigió la nota de Ana Pérez en el parcial de Corte y peinado: tenía un 4 y ahora tiene un 7. Como se había cargado otro día, lo autorizó Laura Gómez, directora. El motivo fue: «Era de otro alumno».'],
+            'asistencia con autorización' => ['asistencias', 'modificacion', ['estado' => 'ausente'], ['estado' => 'presente', 'autorizo' => 'Laura Gómez', 'motivo_correccion' => 'Error de carga'], $asist, 'Nery Aguayo',
+                'Asistencia corregida', 'Nery Aguayo corrigió la asistencia de Ana Pérez en la clase del 10 de marzo de Corte y peinado: figuraba ausente y ahora figura presente. Como se había cargado otro día, lo autorizó Laura Gómez. El motivo fue: «Error de carga».'],
+            'clase suspendida por error' => ['clases', 'modificacion', ['fecha' => '2026-03-10', 'tema' => null, 'estado' => 'suspendida'], ['fecha' => '2026-03-10', 'tema' => null, 'estado' => 'dictada'], ['materia' => 'Módulo 1: Corte y peinado'], 'Nery Aguayo',
+                'Clase corregida', 'Nery Aguayo corrigió la clase del 10 de marzo de Corte y peinado: figuraba como suspendida y ahora figura como dictada.'],
+            'clase con otra fecha y tema' => ['clases', 'modificacion', ['fecha' => '2026-03-10', 'tema' => null, 'estado' => 'dictada'], ['fecha' => '2026-03-11', 'tema' => 'Capas', 'estado' => 'dictada'], ['materia' => 'Módulo 1: Corte y peinado'], 'Nery Aguayo',
+                'Clase corregida', 'Nery Aguayo corrigió la clase del 10 de marzo de Corte y peinado: la fecha era el 10 de marzo y ahora es el 11 de marzo; y el tema era «Sin tema» y ahora es «Capas».'],
+
             // Usuarios
             'cuenta nueva' => ['users', 'alta', null, ['apellido' => 'Pérez', 'activo' => 1], $ana, 'Nery Aguayo',
                 'Cuenta nueva', 'Nery Aguayo le creó una cuenta a Ana Pérez para que pueda entrar al campus.'],
@@ -198,7 +208,9 @@ class FraseDeAuditoriaTest extends TestCase
             ->whereHas('materia', fn ($q) => $q->where('nombre', 'Módulo 1: Corte y peinado'))->firstOrFail();
 
         $nota = DB::table('evaluaciones')->insertGetId(['inscripcion_materia_id' => $im->id, 'tipo' => 'parcial', 'nota' => 5,
-            'fecha' => '2026-05-04', 'cargada_por' => $profesora->id]);
+            'fecha' => '2026-05-04', 'cargada_por' => $profesora->id, 'created_at' => DB::raw('NOW()')]);
+        // #177: el profesor carga; corrige y borra la administración
+        DB::statement('SET @app_usuario_id = ?', [User::where('email', 'admin@nep30.test')->value('id')]);
         DB::table('evaluaciones')->where('id', $nota)->update(['nota' => 6.5]);
         DB::table('evaluaciones')->where('id', $nota)->delete();
 
@@ -207,8 +219,8 @@ class FraseDeAuditoriaTest extends TestCase
 
         $this->assertSame([
             'Profesora Prueba le puso un 5 a Alumno Dos Prueba en el parcial de Corte y peinado.',
-            'Profesora Prueba corrigió la nota de Alumno Dos Prueba en el parcial de Corte y peinado: tenía un 5 y ahora tiene un 6,50.',
-            'Profesora Prueba borró la nota de Alumno Dos Prueba en el parcial de Corte y peinado. Tenía un 6,50.',
+            'Prueba Administrador corrigió la nota de Alumno Dos Prueba en el parcial de Corte y peinado: tenía un 5 y ahora tiene un 6,50.',
+            'Prueba Administrador borró la nota de Alumno Dos Prueba en el parcial de Corte y peinado. Tenía un 6,50.',
         ], $frases);
     }
 

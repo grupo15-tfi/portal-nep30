@@ -71,7 +71,7 @@
                         </span>
                     </div>
                     <button type="button" wire:click="abrir({{ $c->id }})">
-                        Ver o corregir<span class="sr-only"> la clase del {{ $c->fecha->format('d/m/Y') }}</span>
+                        Ver<span class="sr-only"> la clase del {{ $c->fecha->format('d/m/Y') }}</span>
                     </button>
                 </li>
             @endforeach
@@ -80,6 +80,62 @@
 
     @if ($ventanaAbierta)
         <x-ventana id="titulo-clase" :titulo="$claseId ? 'Clase del '.\Illuminate\Support\Carbon::parse($fecha)->format('d/m/Y') : 'Asistencia de hoy'" cerrar="cerrar" ancho="max-w-2xl">
+            @if ($soloVer)
+                {{-- #177: una clase cargada se ve, no se corrige --}}
+                <p class="max-w-none rounded-lg border border-borde bg-primario-claro px-3 py-2 text-sm" role="status">{{ \App\Livewire\Profesor\Asistencia::NO_CORRIGE }}</p>
+                <p class="max-w-none">
+                    @if ($suspendida) Clase suspendida. @endif
+                    @if (trim($tema) !== '') Tema: {{ $tema }} @endif
+                </p>
+                @error('clase') <p role="alert" class="max-w-none">{{ $message }}</p> @enderror
+                @unless ($suspendida)
+                    <ul class="max-w-none list-none p-0">
+                        @foreach ($alumnos as $i)
+                            @continue(in_array($i->id, $sinRegistro, true))
+                            <li wire:key="ver-{{ $i->id }}" class="flex justify-between gap-3 border-b border-borde py-1">
+                                <span>{{ $i->alumno->nombreCompleto() }}</span>
+                                <strong>{{ Asistencia::ESTADOS[$estados[$i->id] ?? ''] ?? 'Sin registro' }}</strong>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endunless
+                @if ($sinRegistro)
+                    {{-- #177: los que no tienen registro sí se cargan --}}
+                    <form wire:submit="guardar">
+                        <h3 class="text-lg">Sin registro</h3>
+                        <p class="max-w-none text-sm text-texto-suave">Estos alumnos no tienen la asistencia cargada en esta clase. Si alguno todavía no cursaba ese día, dejalo sin marcar.</p>
+                        @if (count($sinRegistro) > 1)
+                            <div class="flex flex-wrap items-center gap-2 max-w-none">
+                                <span class="text-sm text-texto-suave">Marcar a todos:</span>
+                                <button type="button" wire:click="todos('presente')" class="text-sm">Presentes</button>
+                                <button type="button" wire:click="todos('ausente')" class="text-sm">Ausentes</button>
+                            </div>
+                        @endif
+                        @foreach ($alumnos->whereIn('id', $sinRegistro) as $i)
+                            <fieldset wire:key="falta-{{ $i->id }}" class="mt-3 max-w-none rounded-lg border border-borde px-3 py-2">
+                                <legend class="px-1 font-semibold">{{ $i->alumno->nombreCompleto() }}</legend>
+                                <div class="flex flex-wrap gap-x-4 gap-y-1">
+                                    @foreach (Asistencia::ESTADOS as $valor => $texto)
+                                        <label class="mb-0 font-normal">
+                                            <input type="radio" name="falta-{{ $i->id }}" value="{{ $valor }}" wire:model="estados.{{ $i->id }}">
+                                            {{ $texto }}
+                                        </label>
+                                    @endforeach
+                                </div>
+                                @error('estados.'.$i->id) <p role="alert" class="mb-0">{{ $message }}</p> @enderror
+                            </fieldset>
+                        @endforeach
+                        <div class="mt-4 flex flex-wrap gap-2 max-w-none">
+                            <button type="submit" wire:loading.attr="disabled" wire:target="guardar">Guardar</button>
+                            <button type="button" wire:click="cerrar">Cerrar</button>
+                        </div>
+                    </form>
+                @else
+                    <div class="mt-4 max-w-none">
+                        <button type="button" wire:click="cerrar">Cerrar</button>
+                    </div>
+                @endif
+            @else
             <form wire:submit="guardar">
                 @error('clase') <p role="alert" class="max-w-none">{{ $message }}</p> @enderror
 
@@ -132,6 +188,7 @@
                     <button type="button" wire:click="cerrar">Cancelar</button>
                 </div>
             </form>
+            @endif
         </x-ventana>
     @endif
 </div>

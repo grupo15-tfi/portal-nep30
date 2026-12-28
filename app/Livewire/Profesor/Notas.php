@@ -33,7 +33,6 @@ class Notas extends Component
     // ---------- Ventana: los nombres coinciden con las claves de error de GuardarNota ----------
     public bool $ventanaAbierta = false;
 
-    public ?int $evaluacionId = null;
 
     public ?int $inscripcion_materia_id = null;
 
@@ -62,42 +61,24 @@ class Notas extends Component
         $this->ventanaAbierta = true;
     }
 
-    /** Corregir una nota ya cargada */
-    public function editar(int $evaluacionId): void
-    {
-        $evaluacion = Evaluacion::whereIn('inscripcion_materia_id', $this->deEstaMateria()->select('inscripcion_materias.id'))
-            ->findOrFail($evaluacionId);
-
-        $this->cerrar();
-        $this->evaluacionId           = $evaluacion->id;
-        $this->inscripcion_materia_id = $evaluacion->inscripcion_materia_id;
-        $this->tipo                   = $evaluacion->tipo;
-        $this->nota                   = rtrim(rtrim(number_format((float) $evaluacion->nota, 2, ',', ''), '0'), ',');
-        $this->fecha                  = $evaluacion->fecha->format('Y-m-d');
-        $this->ventanaAbierta         = true;
-    }
-
     public function cerrar(): void
     {
-        $this->reset(['ventanaAbierta', 'evaluacionId', 'inscripcion_materia_id', 'tipo', 'nota', 'fecha']);
+        $this->reset(['ventanaAbierta', 'inscripcion_materia_id', 'tipo', 'nota', 'fecha']);
         $this->resetErrorBag();
     }
 
     public function guardar(): void
     {
-        $existente = $this->evaluacionId
-            ? Evaluacion::whereIn('inscripcion_materia_id', $this->deEstaMateria()->select('inscripcion_materias.id'))->findOrFail($this->evaluacionId)
-            : null;
-
+        // #177: el profesor solo carga notas nuevas; las correcciones las hace la administración
         $evaluacion = GuardarNota::ejecutar([
             'inscripcion_materia_id' => $this->inscripcion_materia_id,
             'tipo'                   => $this->tipo,
             'nota'                   => str_replace(',', '.', trim($this->nota)),
             'fecha'                  => $this->fecha,
-        ], $existente);
+        ]);
 
         $alumno = InscripcionMateria::with('inscripcion.alumno')->find($evaluacion->inscripcion_materia_id)->inscripcion->alumno;
-        $this->aviso = ($existente ? 'Se corrigió' : 'Se cargó').' la nota de '.$alumno->nombreCompleto().': '
+        $this->aviso = 'Se cargó la nota de '.$alumno->nombreCompleto().': '
             .self::TIPOS[$evaluacion->tipo].' '.self::formatoNota($evaluacion->nota).'.';
 
         $this->cerrar();

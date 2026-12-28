@@ -28,6 +28,7 @@ class NombresDeAuditoria
         $preinscripciones = self::preinscripciones($ids('preinscripciones'));
         $inscripciones = self::inscripciones($ids('inscripciones'));
         $asistencias = self::asistencias($ids('asistencias'));
+        $clases = self::clases($ids('clases'));
 
         $observaciones = self::observaciones($ids('observaciones'));
 
@@ -41,6 +42,7 @@ class NombresDeAuditoria
                 'inscripcion_materias'     => $cursadas[$f['registro_id']] ?? [],
                 'evaluaciones'             => $cursadas[$cursadaDeNota[$f['registro_id']] ?? null] ?? [],
                 'asistencias'              => $asistencias[$f['registro_id']] ?? [],
+                'clases'                   => $clases[$f['registro_id']] ?? [],
                 default                    => [],
             };
         }
@@ -134,6 +136,20 @@ class NombresDeAuditoria
             ->filter()->all());
 
         return $cursadas + $borradas;
+    }
+
+    /** #177: una clase no es de una persona: se cuenta con la materia y el curso */
+    private static function clases(array $ids): array
+    {
+        return self::si($ids, fn ($ids) => DB::table('clases as cl')
+            ->join('curso_profesores as cp', 'cp.id', '=', 'cl.curso_profesor_id')
+            ->join('materias as m', 'm.id', '=', 'cp.materia_id')
+            ->join('cursos as c', 'c.id', '=', 'cp.curso_id')
+            ->join('planes_estudio as pl', 'pl.id', '=', 'c.plan_id')
+            ->join('sedes as s', 's.id', '=', 'c.sede_id')
+            ->whereIn('cl.id', $ids)->get(['cl.id', 'cl.fecha', 'm.nombre as materia', 'pl.nombre as plan', 's.nombre as sede', 'c.turno'])
+            ->mapWithKeys(fn ($r) => [$r->id => ['plan' => $r->plan, 'sede' => $r->sede, 'turno' => $r->turno,
+                'materia' => $r->materia, 'clase' => Carbon::parse($r->fecha)]])->all());
     }
 
     private static function asistencias(array $ids): array
