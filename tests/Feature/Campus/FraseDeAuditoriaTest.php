@@ -69,6 +69,8 @@ class FraseDeAuditoriaTest extends TestCase
                 'Preinscripción aprobada', 'Nery Aguayo aprobó la preinscripción de Ana Pérez en Peluquería.'],
             'rechazada con motivo' => ['preinscripciones', 'modificacion', ['estado' => 'pendiente'], ['estado' => 'rechazada', 'observacion' => 'No cumple la edad mínima.'], $c, 'Nery Aguayo',
                 'Preinscripción rechazada', 'Nery Aguayo rechazó la preinscripción de Ana Pérez en Peluquería. El motivo fue: «No cumple la edad mínima».'],
+            'aprobación anulada' => ['preinscripciones', 'modificacion', ['estado' => 'aprobada'], ['estado' => 'rechazada', 'observacion' => 'No se presentó.'], $c, 'Nery Aguayo',
+                'Aprobación anulada', 'Nery Aguayo anuló la aprobación de la preinscripción de Ana Pérez en Peluquería. El motivo fue: «No se presentó».'],
             'rechazada sin motivo' => ['preinscripciones', 'modificacion', ['estado' => 'pendiente'], ['estado' => 'rechazada', 'observacion' => null], $c, 'Nery Aguayo',
                 'Preinscripción rechazada', 'Nery Aguayo rechazó la preinscripción de Ana Pérez en Peluquería.'],
             'sale de la lista de espera' => ['preinscripciones', 'modificacion', ['estado' => 'en_espera'], ['estado' => 'pendiente'], $c, 'Nery Aguayo',

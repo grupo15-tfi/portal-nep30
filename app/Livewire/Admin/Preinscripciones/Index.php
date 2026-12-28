@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
 use App\Actions\Alumnos\DarDeAlta;
+use App\Actions\Preinscripciones\AnularAprobacion;
 use App\Actions\Preinscripciones\AprobarPreinscripcion;
 use App\Actions\Preinscripciones\RechazarPreinscripcion;
 use App\Actions\Preinscripciones\RegistrarDocumentacion;
@@ -35,6 +36,9 @@ class Index extends Component
     public ?int $verId = null;
 
     public ?int $rechazarId = null;
+
+    /** #199: ventana «Anular aprobación» (usa el mismo campo «motivo») */
+    public ?int $anularId = null;
 
     public string $motivo = '';
 
@@ -84,9 +88,16 @@ class Index extends Component
         $this->resetErrorBag();
     }
 
+    /** #199 */
+    public function abrirAnulacion(int $id): void
+    {
+        $this->cerrar();
+        $this->anularId = $id;
+    }
+
     public function cerrar(): void
     {
-        $this->reset('verId', 'rechazarId', 'motivo', 'documentacionId', 'presentada', 'observacionDoc');
+        $this->reset('verId', 'rechazarId', 'anularId', 'motivo', 'documentacionId', 'presentada', 'observacionDoc');
         $this->resetErrorBag();
     }
 
@@ -128,6 +139,15 @@ class Index extends Component
 
         $this->cerrar();
         $this->aviso = "Preinscripción de {$p->apellido}, {$p->nombre} rechazada. ".self::sobreElCorreo('Se le envía el motivo por correo.');
+    }
+
+    /** #199: la aprobada que no se dio de alta queda rechazada, con el motivo */
+    public function anular(): void
+    {
+        $p = AnularAprobacion::ejecutar(Preinscripcion::findOrFail($this->anularId), $this->motivo);
+
+        $this->cerrar();
+        $this->aviso = "Se anuló la aprobación de {$p->apellido}, {$p->nombre}. ".self::sobreElCorreo('Se le envía el motivo por correo.');
     }
 
     public function darDeAlta(int $id): void
@@ -188,6 +208,7 @@ class Index extends Component
             'detalle'          => $this->verId ? Preinscripcion::with(['curso.sede', 'curso.planEstudio', 'inscripcion', 'documentacionRegistradaPor'])->find($this->verId) : null,
             'aDocumentar'      => $this->documentacionId ? Preinscripcion::find($this->documentacionId) : null,
             'aRechazar'        => $this->rechazarId ? Preinscripcion::find($this->rechazarId) : null,
+            'aAnular'          => $this->anularId ? Preinscripcion::find($this->anularId) : null,
             'correoActivo'     => Correo::activo(), // #189
         ]);
     }
