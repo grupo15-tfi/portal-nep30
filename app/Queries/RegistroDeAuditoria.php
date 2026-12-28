@@ -25,6 +25,7 @@ class RegistroDeAuditoria
 
     public const TABLAS = [
         'users'                => 'Usuarios',
+        'observaciones'        => 'Observaciones',   // #200
         'model_has_roles'      => 'Permisos de acceso',
         'preinscripciones'     => 'Preinscripciones',
         'inscripciones'        => 'Inscripciones',
